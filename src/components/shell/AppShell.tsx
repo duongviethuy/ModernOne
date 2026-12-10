@@ -4,9 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ArrowUpRight,
   LayoutGrid,
+  LogIn,
   Menu,
+  Shield,
   X,
 } from "lucide-react";
 import type { MiniAppConfig } from "@/config/apps";
@@ -16,14 +17,26 @@ import { AppIcon } from "./AppIcon";
 
 interface AppShellProps {
   apps: MiniAppConfig[];
+  userEmail?: string | null;
+  isAdmin?: boolean;
   children: React.ReactNode;
 }
 
-export function AppShell({ apps, children }: AppShellProps) {
+export function AppShell({
+  apps,
+  userEmail,
+  isAdmin = false,
+  children,
+}: AppShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const activeApp = apps.find((app) => pathname.startsWith(app.href));
+  const currentTitle = pathname.startsWith("/admin")
+    ? "Admin"
+    : activeApp
+      ? activeApp.name
+      : "Hub";
 
   const renderNavItems = (onSelect?: () => void) => (
     <div className="flex flex-col gap-6">
@@ -31,20 +44,52 @@ export function AppShell({ apps, children }: AppShellProps) {
         <p className="mb-2 px-3 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-muted">
           Core
         </p>
-        <Link
-          href="/"
-          onClick={onSelect}
-          className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-            pathname === "/"
-              ? "bg-accent text-accent-foreground"
-              : "text-foreground/80 hover:bg-surface-hover hover:text-foreground"
-          }`}
-        >
-          <span className="flex items-center gap-2.5">
-            <LayoutGrid className="h-4 w-4" />
-            Hub Overview
-          </span>
-        </Link>
+        <div className="flex flex-col gap-1">
+          <Link
+            href="/"
+            onClick={onSelect}
+            className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+              pathname === "/"
+                ? "bg-accent text-accent-foreground"
+                : "text-foreground/80 hover:bg-surface-hover hover:text-foreground"
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              <LayoutGrid className="h-4 w-4" />
+              Hub Overview
+            </span>
+          </Link>
+
+          <Link
+            href={userEmail ? "/admin" : "/login"}
+            onClick={onSelect}
+            className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+              pathname.startsWith("/admin")
+                ? "bg-accent text-accent-foreground"
+                : "text-foreground/80 hover:bg-surface-hover hover:text-foreground"
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              {userEmail ? (
+                <Shield className="h-4 w-4" />
+              ) : (
+                <LogIn className="h-4 w-4" />
+              )}
+              {userEmail ? "Admin Console" : "Đăng nhập Admin"}
+            </span>
+            {isAdmin && (
+              <span
+                className={`rounded px-1.5 py-0.5 font-mono text-[10px] uppercase ${
+                  pathname.startsWith("/admin")
+                    ? "bg-background/20 text-accent-foreground"
+                    : "border border-border text-muted"
+                }`}
+              >
+                Admin
+              </span>
+            )}
+          </Link>
+        </div>
       </div>
 
       <div>
@@ -102,16 +147,21 @@ export function AppShell({ apps, children }: AppShellProps) {
         </div>
 
         <div className="border-t border-border p-4">
-          <div className="flex items-center justify-between rounded-lg border border-border bg-surface-elevated px-3 py-2.5">
-            <div className="flex flex-col">
-              <span className="text-xs font-medium text-foreground">
-                Modern One
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface-elevated px-3 py-2.5">
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-xs font-medium text-foreground">
+                {userEmail ?? "Chưa đăng nhập"}
               </span>
               <span className="font-mono text-[10px] text-muted">
-                Next.js · Vercel Ready
+                {isAdmin ? "Admin · Supabase" : "Modern One · Guest"}
               </span>
             </div>
-            <span className="h-2 w-2 rounded-full bg-foreground" title="System online" />
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                userEmail ? "bg-foreground" : "border border-muted"
+              }`}
+              title={userEmail ? "Authenticated" : "Guest"}
+            />
           </div>
         </div>
       </aside>
@@ -163,19 +213,26 @@ export function AppShell({ apps, children }: AppShellProps) {
                 Modern One
               </Link>
               <span className="text-muted">/</span>
-              <span className="font-medium text-foreground">
-                {activeApp ? activeApp.name : "Hub"}
-              </span>
+              <span className="font-medium text-foreground">{currentTitle}</span>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
             <Link
-              href="/apps/registry"
-              className="hidden h-9 items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-3 text-xs font-medium text-muted transition-colors hover:border-border-strong hover:text-foreground sm:inline-flex"
+              href={userEmail ? "/admin" : "/login"}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-3 text-xs font-medium text-foreground transition-colors hover:border-border-strong hover:bg-surface-hover"
             >
-              <span>Modules</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
+              {userEmail ? (
+                <>
+                  <Shield className="h-3.5 w-3.5" />
+                  <span>Admin</span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>Đăng nhập</span>
+                </>
+              )}
             </Link>
             <ThemeToggle />
           </div>

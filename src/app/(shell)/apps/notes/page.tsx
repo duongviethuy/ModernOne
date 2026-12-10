@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: "Quick Notes",
 };
 
-export default function NotesPage() {
-  requireAppEnabled("notes");
+export default async function NotesPage() {
+  await requireAppEnabled("notes");
   return <NotesView />;
 }

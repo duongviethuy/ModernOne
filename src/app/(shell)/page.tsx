@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { ArrowUpRight, Layers, ShieldCheck, Zap } from "lucide-react";
-import { getAllApps, getVisibleApps } from "@/config/apps";
+import { getAllAppsFromDB, getVisibleAppsFromDB } from "@/config/apps";
 import { AppIcon } from "@/components/shell/AppIcon";
 
-export default function HomePage() {
-  const visibleApps = getVisibleApps();
-  const allApps = getAllApps();
-  const hiddenCount = allApps.length - visibleApps.length;
+export default async function HomePage() {
+  const [visibleApps, allApps] = await Promise.all([
+    getVisibleAppsFromDB(),
+    getAllAppsFromDB(),
+  ]);
+  const hiddenCount = Math.max(0, allApps.length - visibleApps.length);
 
   return (
     <div className="relative flex flex-col">
@@ -25,25 +27,25 @@ export default function HomePage() {
               Một nền tảng duy nhất cho mọi ứng dụng của team.
             </h1>
             <p className="max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
-              Kiến trúc mô-đun trên Next.js App Router — tối giản theo phong cách
-              đen trắng hiện đại, sẵn sàng thêm, sửa, ẩn/hiện từng mini-app độc
-              lập và triển khai mượt mà trên Vercel.
+              Kiến trúc mô-đun trên Next.js App Router + Supabase — tối giản theo
+              phong cách đen trắng hiện đại, bật/tắt và quản lý từng mini-app
+              trực tiếp từ trang Admin.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <Link
-              href="/apps/notes"
+              href="/admin"
               className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90"
             >
-              Mở Quick Notes
+              Mở Admin Console
               <ArrowUpRight className="h-4 w-4" />
             </Link>
             <Link
-              href="/apps/registry"
+              href="/apps/notes"
               className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-surface-elevated px-4 text-sm font-medium text-foreground transition-colors hover:border-border-strong hover:bg-surface-hover"
             >
-              Xem Module Registry
+              Mở Quick Notes
             </Link>
           </div>
         </div>
@@ -64,7 +66,9 @@ export default function HomePage() {
               {visibleApps.length}
             </p>
             <p className="mt-1 text-xs text-muted">
-              +{hiddenCount} module đang ở trạng thái ẩn
+              {hiddenCount > 0
+                ? `+${hiddenCount} module đang ở trạng thái ẩn`
+                : "Đồng bộ trực tiếp từ Supabase"}
             </p>
           </div>
 
@@ -86,15 +90,15 @@ export default function HomePage() {
           <div className="rounded-2xl border border-border bg-surface p-5">
             <div className="flex items-center justify-between text-muted">
               <span className="font-mono text-[11px] uppercase tracking-wider">
-                Route Guard
+                Route Guard &amp; Auth
               </span>
               <ShieldCheck className="h-4 w-4" />
             </div>
             <p className="mt-3 text-3xl font-semibold tracking-tight text-foreground">
-              Active
+              Supabase
             </p>
             <p className="mt-1 text-xs text-muted">
-              Tự động chặn URL khi module bị ẩn
+              RLS + bật/tắt module không cần deploy lại
             </p>
           </div>
         </section>
@@ -111,10 +115,10 @@ export default function HomePage() {
               </h2>
             </div>
             <Link
-              href="/apps/registry"
+              href="/admin"
               className="font-mono text-xs text-muted transition-colors hover:text-foreground"
             >
-              Quản lý tất cả →
+              Quản trị trong Admin →
             </Link>
           </div>
 

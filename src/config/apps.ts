@@ -1,4 +1,7 @@
+import { createClient } from "@/lib/supabase/server";
+
 export type MiniAppStatus = "active" | "beta" | "maintenance" | "hidden";
+export type MiniAppCategory = "Workspace" | "System" | "Analytics" | "Tools";
 
 export type MiniAppIconName =
   | "file-text"
@@ -12,21 +15,32 @@ export interface MiniAppConfig {
   slug: string;
   name: string;
   shortDescription: string;
-  category: "Workspace" | "System" | "Analytics" | "Tools";
+  category: MiniAppCategory;
   icon: MiniAppIconName;
   href: string;
   status: MiniAppStatus;
-  /**
-   * Bật/tắt nhanh ứng dụng nhỏ.
-   * Sau này có thể thay thế/kết hợp nguồn này với Vercel Flags hoặc Database
-   * mà không cần sửa UI của từng mini-app.
-   */
   enabled: boolean;
   version: string;
   tags: string[];
+  sortOrder?: number;
 }
 
-export const MINI_APPS: MiniAppConfig[] = [
+interface MiniAppRow {
+  id: string;
+  slug: string;
+  name: string;
+  short_description: string;
+  category: MiniAppCategory;
+  icon: MiniAppIconName;
+  href: string;
+  status: MiniAppStatus;
+  enabled: boolean;
+  version: string;
+  tags: string[] | null;
+  sort_order: number;
+}
+
+export const FALLBACK_MINI_APPS: MiniAppConfig[] = [
   {
     id: "notes",
     slug: "notes",
@@ -40,6 +54,7 @@ export const MINI_APPS: MiniAppConfig[] = [
     enabled: true,
     version: "0.1.0",
     tags: ["Productivity", "Local"],
+    sortOrder: 1,
   },
   {
     id: "registry",
@@ -54,6 +69,7 @@ export const MINI_APPS: MiniAppConfig[] = [
     enabled: true,
     version: "0.1.0",
     tags: ["Core", "Architecture"],
+    sortOrder: 2,
   },
   {
     id: "analytics",
@@ -68,23 +84,62 @@ export const MINI_APPS: MiniAppConfig[] = [
     enabled: false,
     version: "0.0.1",
     tags: ["Hidden", "Planned"],
+    sortOrder: 3,
   },
 ];
 
-export function getAllApps(): MiniAppConfig[] {
-  return MINI_APPS;
+function mapRow(row: MiniAppRow): MiniAppConfig {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    shortDescription: row.short_description,
+    category: row.category,
+    icon: row.icon,
+    href: row.href,
+    status: row.status,
+    enabled: row.enabled,
+    version: row.version,
+    tags: row.tags ?? [],
+    sortOrder: row.sort_order,
+  };
 }
 
-export function getVisibleApps(): MiniAppConfig[] {
-  return MINI_APPS.filter((app) => app.enabled && app.status !== "hidden");
+export async function getAllAppsFromDB(): Promise<MiniAppConfig[]> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from("mini_apps")
+      .select(
+        "id, slug, name, short_description, category, icon, href, status, enabled, version, tags, sort_order"
+      )
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true });
+
+    if (error || !data) {
+      return FALLBACK_MINI_APPS;
+    }
+
+    return (data as MiniAppRow[]).map(mapRow);
+  } catch {
+    return FALLBACK_MINI_APPS;
+  }
 }
 
-export function getAppBySlug(slug: string): MiniAppConfig | undefined {
-  return MINI_APPS.find((app) => app.slug === slug);
+export async function getVisibleAppsFromDB(): Promise<MiniAppConfig[]> {
+  const apps = await getAllAppsFromDB();
+  return apps.filter((app) => app.enabled && app.status !== "hidden");
 }
 
-export function isAppAccessible(slug: string): boolean {
-  const app = getAppBySlug(slug);
+export async function getAppBySlugFromDB(
+  slug: string
+): Promise<MiniAppConfig | undefined> {
+  const apps = await getAllAppsFromDB();
+  return apps.find((app) => app.slug === slug);
+}
+
+export async function isAppAccessibleFromDB(slug: string): Promise<boolean> {
+  const app = await getAppBySlugFromDB(slug);
   if (!app) return false;
   return app.enabled && app.status !== "hidden";
 }
