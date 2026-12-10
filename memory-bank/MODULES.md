@@ -34,6 +34,10 @@
 
 ## 3. Nhật ký Thay đổi (Changelog)
 
+### 2026-12-11 — Đợt 4: Gom Tài liệu vào `memory-bank/`
+- Di chuyển `MODULES.md` và `FUNCTIONS.md` vào thư mục `memory-bank/` (`memory-bank/MODULES.md`, `memory-bank/FUNCTIONS.md`).
+- Cập nhật `AGENTS.md`, `CLAUDE.md` và `.github/copilot-instructions.md` trỏ trực tiếp vào `memory-bank/`.
+
 ### 2026-12-11 — Đợt 3: Chuẩn hóa Tài liệu Hàm & Luật Bắt buộc cho Agent
 - Khởi tạo file `FUNCTIONS.md` ghi chú đầy đủ toàn bộ các hàm hiện có (TypeScript/React, Server Actions, Proxy và Postgres functions).
 - Bổ sung quy tắc bắt buộc vào `AGENTS.md` (kèm file trỏ nhanh `CLAUDE.md` và `.github/copilot-instructions.md`) để mọi AI agent khi đọc dự án đều tự động tuân thủ kiến trúc module và cập nhật đồng bộ cả `MODULES.md` lẫn `FUNCTIONS.md` mỗi lần viết code.

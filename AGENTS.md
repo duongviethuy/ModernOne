@@ -26,11 +26,11 @@ Every AI coding agent working in this repository **MUST** strictly follow these 
    - Every feature or mini-app must be built as an isolated module under `src/modules/<module-name>/` (UI, server actions, helpers, types) with thin App Router entrypoints under `src/app/`.
    - Mini-app visibility and access control must go through `src/config/apps.ts` and `requireAppEnabled()` in `src/lib/app-guard.ts`.
 
-2. **Mandatory Markdown Documentation Sync (REQUIRED on EVERY code change)**
-   Whenever you add, edit, rename, hide/show, or delete any module, feature, route, server action, helper, or database function, you **MUST** update BOTH files in the same turn/commit:
-   - **`MODULES.md`**: Update the module inventory table (path, route, status, description) and append a clear entry to the Changelog.
-   - **`FUNCTIONS.md`**: Update the function inventory (function name, file path, type/signature, and concise purpose) for every added, modified, or removed function (including Postgres functions/triggers).
-   - A coding task is **NOT complete** until both `MODULES.md` and `FUNCTIONS.md` accurately reflect the codebase.
+2. **Mandatory Memory Bank Documentation Sync (REQUIRED on EVERY code change)**
+   All project documentation lives inside the `memory-bank/` directory. Before making changes, read the relevant files in `memory-bank/`. Whenever you add, edit, rename, hide/show, or delete any module, feature, route, server action, helper, or database function, you **MUST** update BOTH files in the same turn/commit:
+   - **`memory-bank/MODULES.md`**: Update the module inventory table (path, route, status, description) and append a clear entry to the Changelog.
+   - **`memory-bank/FUNCTIONS.md`**: Update the function inventory (function name, file path, type/signature, and concise purpose) for every added, modified, or removed function (including Postgres functions/triggers).
+   - A coding task is **NOT complete** until both `memory-bank/MODULES.md` and `memory-bank/FUNCTIONS.md` accurately reflect the codebase.
 
 3. **Design & Database Conventions**
    - **Theme**: Maintain the modern black-and-white (Light & Dark monochrome) design system defined in `src/app/globals.css`. Avoid introducing arbitrary saturated accent colors unless explicitly requested.

@@ -1,6 +1,6 @@
 # Modern One — Danh mục Toàn bộ Hàm & Chức năng
 
-> **Quy tắc dự án:** Mọi hàm (Server Actions, helpers, guards, hooks/stores, components chính, Postgres functions) trong **Modern One** phải được ghi chú đầy đủ tại đây. Mỗi khi thêm, sửa tên/tham số, hoặc xóa hàm, agent **bắt buộc cập nhật đồng bộ file này** cùng với `MODULES.md`.
+> **Quy tắc dự án:** Mọi hàm (Server Actions, helpers, guards, hooks/stores, components chính, Postgres functions) trong **Modern One** phải được ghi chú đầy đủ tại đây. Mỗi khi thêm, sửa tên/tham số, hoặc xóa hàm, agent **bắt buộc cập nhật đồng bộ file này** cùng với `memory-bank/MODULES.md`.
 
 ---
 
