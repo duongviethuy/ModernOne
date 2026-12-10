@@ -34,6 +34,10 @@
 
 ## 3. Nhật ký Thay đổi (Changelog)
 
+### 2026-12-11 — Đợt 3: Chuẩn hóa Tài liệu Hàm & Luật Bắt buộc cho Agent
+- Khởi tạo file `FUNCTIONS.md` ghi chú đầy đủ toàn bộ các hàm hiện có (TypeScript/React, Server Actions, Proxy và Postgres functions).
+- Bổ sung quy tắc bắt buộc vào `AGENTS.md` (kèm file trỏ nhanh `CLAUDE.md` và `.github/copilot-instructions.md`) để mọi AI agent khi đọc dự án đều tự động tuân thủ kiến trúc module và cập nhật đồng bộ cả `MODULES.md` lẫn `FUNCTIONS.md` mỗi lần viết code.
+
 ### 2026-12-10 — Đợt 2: Tích hợp Supabase, Auth & Admin Module
 - Kết nối dự án Supabase Cloud `ModernOne` (`mtvqfijlwfnreznlfycq`), đồng bộ biến môi trường `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` cho cả `.env.local` và Vercel (`production`, `preview`, `development`).
 - Áp dụng 2 migration trên Supabase: tạo bảng `public.profiles`, `public.mini_apps`, schema `private`, trigger tự cấp quyền `admin` cho người dùng đầu tiên, RLS đầy đủ (0 cảnh báo bảo mật từ Supabase Security Advisors) và seed 3 mini-app khởi đầu.
