@@ -2,19 +2,24 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, LayoutGrid } from "lucide-react";
+import { ArrowLeft, LayoutGrid, LogIn, LogOut } from "lucide-react";
 import type { MiniAppConfig } from "@/config/apps";
 import { toSubdomainAppPath } from "@/lib/subdomain";
-import { BrandLogo } from "@/components/shell/BrandLogo";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { AppIcon } from "@/components/shell/AppIcon";
+import { signOutAction } from "@/modules/auth/actions";
 
 interface PortalAppChromeProps {
   apps: MiniAppConfig[];
+  userEmail?: string | null;
   children: React.ReactNode;
 }
 
-export function PortalAppChrome({ apps, children }: PortalAppChromeProps) {
+export function PortalAppChrome({
+  apps,
+  userEmail = null,
+  children,
+}: PortalAppChromeProps) {
   const pathname = usePathname();
 
   const activeApp = apps.find((app) => {
@@ -55,10 +60,31 @@ export function PortalAppChrome({ apps, children }: PortalAppChromeProps) {
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-3">
-            <div className="hidden sm:block">
-              <BrandLogo compact />
-            </div>
+          <div className="flex shrink-0 items-center gap-2.5">
+            {userEmail ? (
+              <>
+                <span className="hidden max-w-44 truncate rounded-lg border border-border bg-surface px-2.5 py-1.5 font-mono text-[11px] text-muted sm:inline-block">
+                  {userEmail}
+                </span>
+                <form action={signOutAction}>
+                  <button
+                    type="submit"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-3 text-xs font-medium text-foreground hover:border-foreground cursor-pointer"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Đăng xuất</span>
+                  </button>
+                </form>
+              </>
+            ) : (
+              <Link
+                href="/login"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-3 text-xs font-medium text-foreground hover:border-foreground"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>Đăng nhập</span>
+              </Link>
+            )}
             <ThemeToggle />
           </div>
         </div>

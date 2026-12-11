@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export type MiniAppStatus = "active" | "beta" | "maintenance" | "hidden";
 export type MiniAppCategory = "Workspace" | "System" | "Analytics" | "Tools";
+export type MiniAppAccessMode = "free" | "auth_required";
 
 export type MiniAppIconName =
   | "file-text"
@@ -28,6 +29,7 @@ export interface MiniAppConfig {
   sortOrder?: number;
   endpointId?: string | null;
   modelOverride?: string | null;
+  accessMode: MiniAppAccessMode;
 }
 
 interface MiniAppRow {
@@ -45,6 +47,7 @@ interface MiniAppRow {
   sort_order: number;
   endpoint_id: string | null;
   model_override: string | null;
+  access_mode: MiniAppAccessMode | null;
 }
 
 export const FALLBACK_MINI_APPS: MiniAppConfig[] = [
@@ -64,6 +67,7 @@ export const FALLBACK_MINI_APPS: MiniAppConfig[] = [
     sortOrder: 0,
     endpointId: null,
     modelOverride: null,
+    accessMode: "auth_required",
   },
   {
     id: "notes",
@@ -79,6 +83,7 @@ export const FALLBACK_MINI_APPS: MiniAppConfig[] = [
     version: "0.1.0",
     tags: ["Productivity", "Local"],
     sortOrder: 1,
+    accessMode: "free",
   },
   {
     id: "registry",
@@ -94,6 +99,7 @@ export const FALLBACK_MINI_APPS: MiniAppConfig[] = [
     version: "0.1.0",
     tags: ["Core", "Architecture"],
     sortOrder: 2,
+    accessMode: "free",
   },
   {
     id: "analytics",
@@ -109,6 +115,7 @@ export const FALLBACK_MINI_APPS: MiniAppConfig[] = [
     version: "0.0.1",
     tags: ["Hidden", "Planned"],
     sortOrder: 3,
+    accessMode: "free",
   },
 ];
 
@@ -128,6 +135,7 @@ function mapRow(row: MiniAppRow): MiniAppConfig {
     sortOrder: row.sort_order,
     endpointId: row.endpoint_id ?? null,
     modelOverride: row.model_override ?? null,
+    accessMode: row.access_mode === "auth_required" ? "auth_required" : "free",
   };
 }
 
@@ -137,7 +145,7 @@ export async function getAllAppsFromDB(): Promise<MiniAppConfig[]> {
     const { data, error } = await supabase
       .from("mini_apps")
       .select(
-        "id, slug, name, short_description, category, icon, href, status, enabled, version, tags, sort_order, endpoint_id, model_override"
+        "id, slug, name, short_description, category, icon, href, status, enabled, version, tags, sort_order, endpoint_id, model_override, access_mode"
       )
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true });

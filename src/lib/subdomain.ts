@@ -38,3 +38,13 @@ export function stripAppSubdomainFromHost(host: string): string {
   }
   return host;
 }
+
+/**
+ * Given a root Host header (`modern.io.vn` or `localhost:3000`), returns the `app.*` subdomain host.
+ */
+export function buildAppSubdomainHost(host: string): string {
+  if (!host) return "app.modern.io.vn";
+  if (isAppSubdomainHost(host)) return host;
+  const clean = host.replace(/^www\./i, "");
+  return `${APP_SUBDOMAIN_PREFIX}${clean}`;
+}

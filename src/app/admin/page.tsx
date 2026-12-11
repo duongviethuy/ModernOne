@@ -1,23 +1,29 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Lock, LogOut } from "lucide-react";
 import { getAllAppsFromDB } from "@/config/apps";
 import { createClient } from "@/lib/supabase/server";
+import { buildAppSubdomainHost } from "@/lib/subdomain";
 import { signOutAction } from "@/modules/auth/actions";
 import { getSessionContext, type UserProfile } from "@/modules/auth/session";
-import { AdminView } from "@/modules/admin/AdminView";
+import { AdminView, type AdminSection } from "@/modules/admin/AdminView";
 import type {
   ApiEndpointConfig,
   ApiEndpointProtocol,
-  ApiKeyRecord,
+  ApiEndpointType,
 } from "@/lib/ai-provider";
 
 export const metadata: Metadata = {
-  title: "Admin",
+  title: "Quản trị | Modern One",
 };
 
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ section?: string }>;
+}) {
   const session = await getSessionContext();
 
   if (!session) {
@@ -26,7 +32,7 @@ export default async function AdminPage() {
 
   if (!session.isAdmin) {
     return (
-      <div className="mx-auto flex min-h-[70vh] max-w-lg flex-col items-center justify-center px-4 text-center">
+      <div className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center px-4 text-center">
         <div className="flex flex-col items-center rounded-2xl border border-border bg-surface-elevated p-8">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface text-foreground">
             <Lock className="h-5 w-5" />
@@ -37,15 +43,18 @@ export default async function AdminPage() {
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Bạn đang đăng nhập bằng{" "}
             <span className="font-mono text-foreground">{session.email}</span>{" "}
-            (vai trò <code className="font-mono text-foreground">{session.profile?.role ?? "member"}</code>).
-            Vui lòng liên hệ quản trị viên để được cấp quyền.
+            (vai trò{" "}
+            <code className="font-mono text-foreground">
+              {session.profile?.role ?? "member"}
+            </code>
+            ). Vui lòng liên hệ quản trị viên để được cấp quyền.
           </p>
           <div className="mt-6 flex items-center gap-3">
             <Link
               href="/"
               className="inline-flex h-9 items-center rounded-lg border border-border px-4 text-xs font-medium text-foreground hover:bg-surface-hover"
             >
-              Về Hub
+              Về trang chủ
             </Link>
             <form action={signOutAction}>
               <button
@@ -63,30 +72,38 @@ export default async function AdminPage() {
   }
 
   const supabase = await createClient();
-  const [apps, { data: profiles }, { data: rawEndpoints }, { data: rawKeys }] =
+  const [params, headerList, apps, { data: profiles }, { data: rawEndpoints }] =
     await Promise.all([
+      searchParams,
+      headers(),
       getAllAppsFromDB(),
       supabase
         .from("profiles")
-        .select("id, email, full_name, role, created_at, updated_at")
+        .select(
+          "id, email, full_name, role, image_api_key, chat_api_key, created_at, updated_at"
+        )
         .order("created_at", { ascending: true }),
       supabase
         .from("api_endpoints")
         .select(
-          "id, name, provider, base_url, endpoint_path, protocol, default_model, auth_header, auth_prefix, provider_api_key, is_active, notes, created_at"
+          "id, name, endpoint_type, provider, base_url, endpoint_path, protocol, default_model, auth_header, auth_prefix, provider_api_key, is_active, notes, created_at"
         )
         .order("created_at", { ascending: true }),
-      supabase
-        .from("api_keys")
-        .select(
-          "id, label, access_key, provider_api_key, mini_app_id, is_active, usage_count, usage_limit, last_used_at, expires_at, created_at"
-        )
-        .order("created_at", { ascending: false }),
     ]);
+
+  const host =
+    headerList.get("x-forwarded-host") ??
+    headerList.get("host") ??
+    "modern.io.vn";
+  const proto =
+    headerList.get("x-forwarded-proto") ??
+    (host.includes("localhost") ? "http" : "https");
+  const appPortalUrl = `${proto}://${buildAppSubdomainHost(host)}`;
 
   const endpoints: ApiEndpointConfig[] = (rawEndpoints ?? []).map((row) => ({
     id: row.id,
     name: row.name,
+    endpointType: (row.endpoint_type === "chat" ? "chat" : "image") as ApiEndpointType,
     provider: row.provider,
     baseUrl: row.base_url,
     endpointPath: row.endpoint_path,
@@ -100,28 +117,20 @@ export default async function AdminPage() {
     createdAt: row.created_at,
   }));
 
-  const apiKeys: ApiKeyRecord[] = (rawKeys ?? []).map((row) => ({
-    id: row.id,
-    label: row.label,
-    accessKey: row.access_key,
-    providerApiKey: row.provider_api_key ?? "",
-    miniAppId: row.mini_app_id ?? null,
-    isActive: row.is_active,
-    usageCount: row.usage_count ?? 0,
-    usageLimit: row.usage_limit ?? null,
-    lastUsedAt: row.last_used_at ?? null,
-    expiresAt: row.expires_at ?? null,
-    createdAt: row.created_at,
-  }));
+  const initialSection: AdminSection =
+    params.section === "endpoints" || params.section === "users"
+      ? params.section
+      : "apps";
 
   return (
     <AdminView
       currentUserId={session.userId}
       currentUserEmail={session.email}
+      appPortalUrl={appPortalUrl}
+      initialSection={initialSection}
       apps={apps}
       profiles={(profiles ?? []) as UserProfile[]}
       endpoints={endpoints}
-      apiKeys={apiKeys}
     />
   );
 }

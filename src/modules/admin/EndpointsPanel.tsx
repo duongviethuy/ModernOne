@@ -4,14 +4,20 @@ import { useActionState, useState, useTransition } from "react";
 import {
   Eye,
   EyeOff,
+  Image as ImageIcon,
+  MessageSquare,
   Pencil,
   Plus,
   Power,
-  Server,
   Trash2,
   X,
 } from "lucide-react";
-import type { ApiEndpointConfig, ApiEndpointProtocol } from "@/lib/ai-provider";
+import {
+  formatEndpointDisplayUrl,
+  type ApiEndpointConfig,
+  type ApiEndpointProtocol,
+  type ApiEndpointType,
+} from "@/lib/ai-types";
 import {
   createEndpointAction,
   deleteEndpointAction,
@@ -30,6 +36,7 @@ const initialResult: AdminActionResult = {};
 const PRESETS: Array<{
   label: string;
   name: string;
+  endpointType: ApiEndpointType;
   provider: string;
   baseUrl: string;
   endpointPath: string;
@@ -39,8 +46,9 @@ const PRESETS: Array<{
   authPrefix: string;
 }> = [
   {
-    label: "Woku · GPT Image 2",
+    label: "Woku · Ảnh (GPT Image 2)",
     name: "Woku Shop — GPT Image 2",
+    endpointType: "image",
     provider: "woku",
     baseUrl: "https://llm.wokushop.com/v1",
     endpointPath: "/images/edits",
@@ -50,8 +58,9 @@ const PRESETS: Array<{
     authPrefix: "Bearer ",
   },
   {
-    label: "Woku · Nano Banana",
+    label: "Woku · Ảnh (Nano Banana)",
     name: "Woku Shop — Nano Banana 2.1",
+    endpointType: "image",
     provider: "woku",
     baseUrl: "https://llm.wokushop.com/v1",
     endpointPath: "/chat/completions",
@@ -61,33 +70,35 @@ const PRESETS: Array<{
     authPrefix: "Bearer ",
   },
   {
-    label: "Gemini Native",
-    name: "Woku / Google — Gemini Native",
-    provider: "gemini",
-    baseUrl: "https://llm.wokushop.com",
-    endpointPath: "/v1beta/models/{model}:generateContent",
-    protocol: "gemini-native",
-    defaultModel: "gemini-3-pro-image-preview",
-    authHeader: "x-goog-api-key",
-    authPrefix: "",
+    label: "Woku · Chat (LLM)",
+    name: "Woku Shop — Chat Completions",
+    endpointType: "chat",
+    provider: "woku",
+    baseUrl: "https://llm.wokushop.com/v1",
+    endpointPath: "/chat/completions",
+    protocol: "openai-chat",
+    defaultModel: "deepseek-v4.1-flash",
+    authHeader: "Authorization",
+    authPrefix: "Bearer ",
   },
 ];
 
 function maskKey(key: string): string {
-  if (!key) return "Chưa đặt (dùng key của user)";
+  if (!key) return "Dùng key riêng của từng tài khoản";
   if (key.length <= 10) return "••••••••";
   return `${key.slice(0, 6)}••••••${key.slice(-4)}`;
 }
 
 export function EndpointsPanel({ endpoints, onFeedback }: EndpointsPanelProps) {
+  const [filterType, setFilterType] = useState<"all" | ApiEndpointType>("all");
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<ApiEndpointConfig | null>(null);
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [isMutating, startTransition] = useTransition();
 
-  // Controlled preset draft for quick-fill when creating
   const [draft, setDraft] = useState({
     name: "",
+    endpointType: "image" as ApiEndpointType,
     provider: "woku",
     baseUrl: "https://llm.wokushop.com/v1",
     endpointPath: "/images/edits",
@@ -123,6 +134,10 @@ export function EndpointsPanel({ endpoints, onFeedback }: EndpointsPanelProps) {
     initialResult
   );
 
+  const visibleEndpoints = endpoints.filter(
+    (ep) => filterType === "all" || ep.endpointType === filterType
+  );
+
   const handleToggle = (ep: ApiEndpointConfig) => {
     startTransition(async () => {
       const res = await toggleEndpointAction(ep.id, !ep.isActive);
@@ -147,14 +162,27 @@ export function EndpointsPanel({ endpoints, onFeedback }: EndpointsPanelProps) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">
-            Danh sách nhà cung cấp &amp; API Endpoints
-          </h2>
-          <p className="text-xs text-muted">
-            Thay đổi nhà cung cấp bất kỳ lúc nào bằng cách sửa Base URL / Model rồi gắn vào từng Mini-App.
-          </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {(["all", "image", "chat"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setFilterType(t)}
+              className={`rounded-full border px-3 py-1 font-mono text-[11px] uppercase tracking-wider transition-colors cursor-pointer ${
+                filterType === t
+                  ? "border-foreground bg-accent text-accent-foreground"
+                  : "border-border bg-surface-elevated text-muted hover:text-foreground"
+              }`}
+            >
+              {t === "all"
+                ? `Tất cả (${endpoints.length})`
+                : t === "image"
+                  ? `Tạo ảnh (${endpoints.filter((e) => e.endpointType === "image").length})`
+                  : `Chat (${endpoints.filter((e) => e.endpointType === "chat").length})`}
+            </button>
+          ))}
         </div>
+
         <button
           type="button"
           onClick={() => {
@@ -180,7 +208,7 @@ export function EndpointsPanel({ endpoints, onFeedback }: EndpointsPanelProps) {
                 Tạo API Endpoint mới
               </h3>
               <p className="text-xs text-muted">
-                Chọn nhanh preset Woku Shop / Gemini hoặc tự điền nhà cung cấp bất kỳ.
+                Phân loại rõ Tạo ảnh hoặc Chat để hệ thống tự khớp đúng API Key của tài khoản.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -192,6 +220,7 @@ export function EndpointsPanel({ endpoints, onFeedback }: EndpointsPanelProps) {
                     setDraft((d) => ({
                       ...d,
                       name: p.name,
+                      endpointType: p.endpointType,
                       provider: p.provider,
                       baseUrl: p.baseUrl,
                       endpointPath: p.endpointPath,
@@ -233,15 +262,22 @@ export function EndpointsPanel({ endpoints, onFeedback }: EndpointsPanelProps) {
 
             <div className="space-y-1.5">
               <label className="block font-mono text-[11px] uppercase tracking-wider text-muted">
-                Nhà cung cấp
+                Loại Endpoint *
               </label>
-              <input
-                name="provider"
-                value={draft.provider}
-                onChange={(e) => setDraft({ ...draft, provider: e.target.value })}
-                placeholder="woku / openai / gemini / custom"
-                className="h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-sm text-foreground focus:border-foreground focus:outline-none"
-              />
+              <select
+                name="endpointType"
+                value={draft.endpointType}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    endpointType: e.target.value as ApiEndpointType,
+                  })
+                }
+                className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-foreground focus:outline-none"
+              >
+                <option value="image">Tạo ảnh (Image API)</option>
+                <option value="chat">Chat / LLM (Chat API)</option>
+              </select>
             </div>
 
             <div className="space-y-1.5">
@@ -341,9 +377,11 @@ export function EndpointsPanel({ endpoints, onFeedback }: EndpointsPanelProps) {
               />
             </div>
 
+            <input type="hidden" name="provider" value={draft.provider} />
+
             <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
               <label className="block font-mono text-[11px] uppercase tracking-wider text-muted">
-                Provider API Key mặc định (tùy chọn — dùng chung cho user key mo_live_...)
+                API Key dự phòng của Endpoint (tùy chọn — dùng khi tài khoản không có key riêng hoặc app Miễn phí)
               </label>
               <input
                 name="providerApiKey"
@@ -352,21 +390,8 @@ export function EndpointsPanel({ endpoints, onFeedback }: EndpointsPanelProps) {
                 onChange={(e) =>
                   setDraft({ ...draft, providerApiKey: e.target.value })
                 }
-                placeholder="sk-... (để trống nếu mỗi user key đã gắn provider key riêng)"
+                placeholder="sk-... (để trống nếu dùng key cấp theo từng tài khoản)"
                 className="h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-sm text-foreground focus:border-foreground focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
-              <label className="block font-mono text-[11px] uppercase tracking-wider text-muted">
-                Ghi chú
-              </label>
-              <input
-                name="notes"
-                value={draft.notes}
-                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-                placeholder="Ghi chú nhà cung cấp hoặc chi phí..."
-                className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-foreground focus:outline-none"
               />
             </div>
           </div>
@@ -398,13 +423,15 @@ export function EndpointsPanel({ endpoints, onFeedback }: EndpointsPanelProps) {
           className="rounded-2xl border border-foreground/30 bg-surface-elevated p-6"
         >
           <input type="hidden" name="id" value={editing.id} />
+          <input type="hidden" name="provider" value={editing.provider} />
+
           <div className="mb-4 flex items-center justify-between border-b border-border pb-4">
             <div>
               <h3 className="text-sm font-semibold text-foreground">
                 Chỉnh sửa Endpoint: {editing.name}
               </h3>
               <p className="font-mono text-[11px] text-muted">
-                Đổi Base URL hoặc Provider Key ở đây sẽ áp dụng ngay cho mọi mini-app đang gắn endpoint này.
+                {formatEndpointDisplayUrl(editing)}
               </p>
             </div>
             <button
@@ -431,13 +458,16 @@ export function EndpointsPanel({ endpoints, onFeedback }: EndpointsPanelProps) {
 
             <div className="space-y-1.5">
               <label className="block font-mono text-[11px] uppercase tracking-wider text-muted">
-                Nhà cung cấp
+                Loại Endpoint *
               </label>
-              <input
-                name="provider"
-                defaultValue={editing.provider}
-                className="h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-sm text-foreground focus:border-foreground focus:outline-none"
-              />
+              <select
+                name="endpointType"
+                defaultValue={editing.endpointType}
+                className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-foreground focus:outline-none"
+              >
+                <option value="image">Tạo ảnh (Image API)</option>
+                <option value="chat">Chat / LLM (Chat API)</option>
+              </select>
             </div>
 
             <div className="space-y-1.5">
@@ -515,24 +545,13 @@ export function EndpointsPanel({ endpoints, onFeedback }: EndpointsPanelProps) {
 
             <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
               <label className="block font-mono text-[11px] uppercase tracking-wider text-muted">
-                Provider API Key mặc định (sk-...)
+                API Key dự phòng của Endpoint (tùy chọn)
               </label>
               <input
                 name="providerApiKey"
                 defaultValue={editing.providerApiKey}
                 placeholder="sk-..."
                 className="h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-sm text-foreground focus:border-foreground focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
-              <label className="block font-mono text-[11px] uppercase tracking-wider text-muted">
-                Ghi chú
-              </label>
-              <input
-                name="notes"
-                defaultValue={editing.notes}
-                className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-foreground focus:outline-none"
               />
             </div>
           </div>
@@ -559,12 +578,12 @@ export function EndpointsPanel({ endpoints, onFeedback }: EndpointsPanelProps) {
       {/* Endpoints List */}
       <div className="overflow-hidden rounded-2xl border border-border bg-surface-elevated">
         <div className="divide-y divide-border">
-          {endpoints.length === 0 ? (
+          {visibleEndpoints.length === 0 ? (
             <div className="p-8 text-center text-sm text-muted">
-              Chưa có API Endpoint nào. Bấm &quot;Thêm Endpoint&quot; để cấu hình nhà cung cấp.
+              Chưa có API Endpoint nào thuộc nhóm này.
             </div>
           ) : (
-            endpoints.map((ep) => {
+            visibleEndpoints.map((ep) => {
               const revealed = Boolean(revealedIds[ep.id]);
               return (
                 <div
@@ -573,29 +592,34 @@ export function EndpointsPanel({ endpoints, onFeedback }: EndpointsPanelProps) {
                 >
                   <div className="flex items-start gap-3.5 min-w-0">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-foreground">
-                      <Server className="h-4 w-4" />
+                      {ep.endpointType === "chat" ? (
+                        <MessageSquare className="h-4 w-4" />
+                      ) : (
+                        <ImageIcon className="h-4 w-4" />
+                      )}
                     </div>
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-semibold text-foreground">
                           {ep.name}
                         </span>
-                        <span className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] uppercase text-muted">
-                          {ep.protocol}
+                        <span className="rounded border border-foreground/30 bg-surface px-1.5 py-0.5 font-mono text-[10px] uppercase text-foreground">
+                          {ep.endpointType === "chat" ? "Chat" : "Tạo ảnh"}
                         </span>
-                        <span className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-foreground">
+                        <span className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-muted">
                           {ep.defaultModel}
                         </span>
                       </div>
                       <p className="truncate font-mono text-xs text-muted">
-                        {ep.baseUrl.replace(/\/+$/, "")}
-                        {ep.endpointPath}
+                        {formatEndpointDisplayUrl(ep)}
                       </p>
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
+                      <div className="flex items-center gap-2 text-[11px] text-muted">
                         <span className="font-mono">
-                          Key:{" "}
+                          Key dự phòng:{" "}
                           <span className="text-foreground">
-                            {revealed ? ep.providerApiKey || "Chưa đặt" : maskKey(ep.providerApiKey)}
+                            {revealed
+                              ? ep.providerApiKey || "Chưa đặt"
+                              : maskKey(ep.providerApiKey)}
                           </span>
                         </span>
                         {ep.providerApiKey && (
@@ -607,7 +631,7 @@ export function EndpointsPanel({ endpoints, onFeedback }: EndpointsPanelProps) {
                                 [ep.id]: !prev[ep.id],
                               }))
                             }
-                            className="inline-flex items-center gap-1 text-muted hover:text-foreground cursor-pointer"
+                            className="text-muted hover:text-foreground cursor-pointer"
                           >
                             {revealed ? (
                               <EyeOff className="h-3 w-3" />

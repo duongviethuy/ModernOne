@@ -1,49 +1,21 @@
 import { createClient } from "@/lib/supabase/server";
+import type {
+  ApiEndpointConfig,
+  ApiEndpointProtocol,
+  ApiEndpointType,
+} from "@/lib/ai-types";
 
-export type ApiEndpointProtocol =
-  | "openai-images-edit"
-  | "openai-images-gen"
-  | "openai-chat"
-  | "gemini-native";
-
-export interface ApiEndpointConfig {
-  id: string;
-  name: string;
-  provider: string;
-  baseUrl: string;
-  endpointPath: string;
-  protocol: ApiEndpointProtocol;
-  defaultModel: string;
-  authHeader: string;
-  authPrefix: string;
-  providerApiKey: string;
-  isActive: boolean;
-  notes: string;
-  createdAt?: string;
-}
-
-export interface ApiKeyRecord {
-  id: string;
-  label: string;
-  accessKey: string;
-  providerApiKey: string;
-  miniAppId: string | null;
-  isActive: boolean;
-  usageCount: number;
-  usageLimit: number | null;
-  lastUsedAt: string | null;
-  expiresAt: string | null;
-  createdAt?: string;
-}
+export type { ApiEndpointConfig, ApiEndpointProtocol, ApiEndpointType };
+export { formatEndpointDisplayUrl } from "@/lib/ai-types";
 
 export interface ResolvedAppExecution {
   allowed: boolean;
   errorCode: string | null;
   errorMessage: string | null;
-  keyId: string | null;
-  keyLabel: string | null;
+  accessMode: "free" | "auth_required" | null;
   endpointId: string | null;
   endpointName: string | null;
+  endpointType: ApiEndpointType | null;
   provider: string | null;
   baseUrl: string | null;
   endpointPath: string | null;
@@ -52,18 +24,16 @@ export interface ResolvedAppExecution {
   authHeader: string | null;
   authPrefix: string | null;
   resolvedProviderKey: string | null;
-  usageCount: number | null;
-  usageLimit: number | null;
 }
 
 interface ResolveRpcRow {
   allowed: boolean;
   error_code: string | null;
   error_message: string | null;
-  key_id: string | null;
-  key_label: string | null;
+  access_mode: "free" | "auth_required" | null;
   endpoint_id: string | null;
   endpoint_name: string | null;
+  endpoint_type: ApiEndpointType | null;
   provider: string | null;
   base_url: string | null;
   endpoint_path: string | null;
@@ -72,20 +42,14 @@ interface ResolveRpcRow {
   auth_header: string | null;
   auth_prefix: string | null;
   resolved_provider_key: string | null;
-  usage_count: number | null;
-  usage_limit: number | null;
 }
 
-export async function resolveAppExecution(
-  appSlug: string,
-  accessKey: string,
-  consume = true
+export async function resolveUserAppExecution(
+  appSlug: string
 ): Promise<ResolvedAppExecution> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("resolve_app_execution", {
+  const { data, error } = await supabase.rpc("resolve_user_app_execution", {
     p_app_slug: appSlug,
-    p_access_key: accessKey,
-    p_consume: consume,
   });
 
   if (error || !Array.isArray(data) || data.length === 0) {
@@ -93,11 +57,11 @@ export async function resolveAppExecution(
       allowed: false,
       errorCode: "RPC_ERROR",
       errorMessage:
-        error?.message || "Không thể xác thực API Key với hệ thống.",
-      keyId: null,
-      keyLabel: null,
+        error?.message || "Không thể kiểm tra cấu hình ứng dụng từ hệ thống.",
+      accessMode: null,
       endpointId: null,
       endpointName: null,
+      endpointType: null,
       provider: null,
       baseUrl: null,
       endpointPath: null,
@@ -106,8 +70,6 @@ export async function resolveAppExecution(
       authHeader: null,
       authPrefix: null,
       resolvedProviderKey: null,
-      usageCount: null,
-      usageLimit: null,
     };
   }
 
@@ -116,10 +78,10 @@ export async function resolveAppExecution(
     allowed: row.allowed,
     errorCode: row.error_code,
     errorMessage: row.error_message,
-    keyId: row.key_id,
-    keyLabel: row.key_label,
+    accessMode: row.access_mode,
     endpointId: row.endpoint_id,
     endpointName: row.endpoint_name,
+    endpointType: row.endpoint_type,
     provider: row.provider,
     baseUrl: row.base_url,
     endpointPath: row.endpoint_path,
@@ -128,8 +90,6 @@ export async function resolveAppExecution(
     authHeader: row.auth_header,
     authPrefix: row.auth_prefix,
     resolvedProviderKey: row.resolved_provider_key,
-    usageCount: row.usage_count,
-    usageLimit: row.usage_limit,
   };
 }
 
@@ -204,14 +164,13 @@ export async function executeImageGeneration(
 
   if (!baseUrl || !apiKey) {
     throw new Error(
-      "Thiếu cấu hình Endpoint URL hoặc Provider API Key trong Admin."
+      "Thiếu cấu hình Endpoint URL hoặc API Key cho tài khoản."
     );
   }
 
   const targetUrl = buildEndpointUrl(baseUrl, endpointPath, model);
   const authValue = `${authPrefix}${apiKey}`;
 
-  // 1. OpenAI-compatible Image Edits (multipart/form-data) — e.g. Woku Shop gpt-image-2
   if (protocol === "openai-images-edit") {
     const form = new FormData();
     form.append("model", model);
@@ -248,7 +207,6 @@ export async function executeImageGeneration(
     throw new Error("Nhà cung cấp không trả về dữ liệu ảnh hợp lệ.");
   }
 
-  // 2. OpenAI-compatible Image Generations (JSON)
   if (protocol === "openai-images-gen") {
     const res = await fetch(targetUrl, {
       method: "POST",
@@ -280,7 +238,6 @@ export async function executeImageGeneration(
     throw new Error("Nhà cung cấp không trả về dữ liệu ảnh hợp lệ.");
   }
 
-  // 3. OpenAI-compatible Chat Completions (e.g. Woku Shop gemini-nano-banana-2.1)
   if (protocol === "openai-chat") {
     const contentParts: Array<Record<string, unknown>> = [
       { type: "text", text: params.prompt },
@@ -332,7 +289,6 @@ export async function executeImageGeneration(
     );
   }
 
-  // 4. Gemini Native generateContent
   const parts: Array<Record<string, unknown>> = [{ text: params.prompt }];
   if (params.imageFile) {
     const buf = Buffer.from(await params.imageFile.arrayBuffer());

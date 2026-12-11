@@ -1,11 +1,11 @@
 "use server";
 
-import { randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionContext, type UserRole } from "@/modules/auth/session";
-import type { ApiEndpointProtocol } from "@/lib/ai-provider";
+import type { ApiEndpointProtocol, ApiEndpointType } from "@/lib/ai-provider";
 import type {
+  MiniAppAccessMode,
   MiniAppCategory,
   MiniAppIconName,
   MiniAppStatus,
@@ -46,12 +46,17 @@ const VALID_STATUSES = new Set<MiniAppStatus>([
   "maintenance",
   "hidden",
 ]);
+const VALID_ACCESS_MODES = new Set<MiniAppAccessMode>([
+  "free",
+  "auth_required",
+]);
 const VALID_PROTOCOLS = new Set<ApiEndpointProtocol>([
   "openai-images-edit",
   "openai-images-gen",
   "openai-chat",
   "gemini-native",
 ]);
+const VALID_ENDPOINT_TYPES = new Set<ApiEndpointType>(["image", "chat"]);
 
 function parseTags(raw: string): string[] {
   return raw
@@ -60,9 +65,7 @@ function parseTags(raw: string): string[] {
     .filter(Boolean);
 }
 
-function generateModernApiKey(): string {
-  return `mo_live_${randomBytes(18).toString("hex")}`;
-}
+/* ==================== MINI-APPS ACTIONS ==================== */
 
 export async function createMiniAppAction(
   _prev: AdminActionResult,
@@ -83,6 +86,7 @@ export async function createMiniAppAction(
   const rawCategory = String(formData.get("category") ?? "Workspace") as MiniAppCategory;
   const rawIcon = String(formData.get("icon") ?? "box") as MiniAppIconName;
   const rawStatus = String(formData.get("status") ?? "active") as MiniAppStatus;
+  const rawAccessMode = String(formData.get("accessMode") ?? "free") as MiniAppAccessMode;
   const hrefInput = String(formData.get("href") ?? "").trim();
   const version = String(formData.get("version") ?? "0.1.0").trim() || "0.1.0";
   const sortOrder = Number(formData.get("sortOrder") ?? 10) || 0;
@@ -97,6 +101,9 @@ export async function createMiniAppAction(
   const category = VALID_CATEGORIES.has(rawCategory) ? rawCategory : "Workspace";
   const icon = VALID_ICONS.has(rawIcon) ? rawIcon : "box";
   const status = VALID_STATUSES.has(rawStatus) ? rawStatus : "active";
+  const accessMode = VALID_ACCESS_MODES.has(rawAccessMode)
+    ? rawAccessMode
+    : "free";
   const href = hrefInput || `/apps/${slug}`;
   const enabled = status !== "hidden";
 
@@ -115,6 +122,7 @@ export async function createMiniAppAction(
     sort_order: sortOrder,
     endpoint_id: endpointIdRaw || null,
     model_override: modelOverrideRaw || null,
+    access_mode: accessMode,
   });
 
   if (error) {
@@ -168,6 +176,7 @@ export async function updateMiniAppAction(
   const rawCategory = String(formData.get("category") ?? "Workspace") as MiniAppCategory;
   const rawIcon = String(formData.get("icon") ?? "box") as MiniAppIconName;
   const rawStatus = String(formData.get("status") ?? "active") as MiniAppStatus;
+  const rawAccessMode = String(formData.get("accessMode") ?? "free") as MiniAppAccessMode;
   const href = String(formData.get("href") ?? "").trim();
   const version = String(formData.get("version") ?? "0.1.0").trim() || "0.1.0";
   const sortOrder = Number(formData.get("sortOrder") ?? 0) || 0;
@@ -182,6 +191,9 @@ export async function updateMiniAppAction(
   const category = VALID_CATEGORIES.has(rawCategory) ? rawCategory : "Workspace";
   const icon = VALID_ICONS.has(rawIcon) ? rawIcon : "box";
   const status = VALID_STATUSES.has(rawStatus) ? rawStatus : "active";
+  const accessMode = VALID_ACCESS_MODES.has(rawAccessMode)
+    ? rawAccessMode
+    : "free";
   const enabled = status !== "hidden";
 
   const supabase = await createClient();
@@ -200,6 +212,7 @@ export async function updateMiniAppAction(
       sort_order: sortOrder,
       endpoint_id: endpointIdRaw || null,
       model_override: modelOverrideRaw || null,
+      access_mode: accessMode,
     })
     .eq("id", id);
 
@@ -229,49 +242,6 @@ export async function deleteMiniAppAction(id: string): Promise<AdminActionResult
   return { success: "Đã xóa mini-app." };
 }
 
-export async function updateUserRoleAction(
-  profileId: string,
-  nextRole: UserRole
-): Promise<AdminActionResult> {
-  let session;
-  try {
-    session = await assertAdmin();
-  } catch (err) {
-    return { error: err instanceof Error ? err.message : "Unauthorized" };
-  }
-
-  if (nextRole !== "admin" && nextRole !== "member") {
-    return { error: "Vai trò không hợp lệ." };
-  }
-
-  const supabase = await createClient();
-
-  if (profileId === session.userId && nextRole !== "admin") {
-    const { count } = await supabase
-      .from("profiles")
-      .select("id", { count: "exact", head: true })
-      .eq("role", "admin");
-
-    if ((count ?? 0) <= 1) {
-      return {
-        error: "Không thể hạ quyền của chính bạn khi hệ thống chỉ còn 1 Admin.",
-      };
-    }
-  }
-
-  const { error } = await supabase
-    .from("profiles")
-    .update({ role: nextRole })
-    .eq("id", profileId);
-
-  if (error) {
-    return { error: error.message };
-  }
-
-  revalidatePath("/admin");
-  return { success: "Đã cập nhật quyền người dùng." };
-}
-
 /* ==================== API ENDPOINTS ACTIONS ==================== */
 
 export async function createEndpointAction(
@@ -285,6 +255,7 @@ export async function createEndpointAction(
   }
 
   const name = String(formData.get("name") ?? "").trim();
+  const rawType = String(formData.get("endpointType") ?? "image") as ApiEndpointType;
   const provider = String(formData.get("provider") ?? "woku").trim() || "woku";
   const baseUrl = String(formData.get("baseUrl") ?? "").trim();
   const endpointPath = String(formData.get("endpointPath") ?? "/images/edits").trim();
@@ -292,7 +263,8 @@ export async function createEndpointAction(
     formData.get("protocol") ?? "openai-images-edit"
   ) as ApiEndpointProtocol;
   const defaultModel = String(formData.get("defaultModel") ?? "gpt-image-2").trim();
-  const authHeader = String(formData.get("authHeader") ?? "Authorization").trim() || "Authorization";
+  const authHeader =
+    String(formData.get("authHeader") ?? "Authorization").trim() || "Authorization";
   const authPrefix = String(formData.get("authPrefix") ?? "Bearer ");
   const providerApiKey = String(formData.get("providerApiKey") ?? "").trim();
   const notes = String(formData.get("notes") ?? "").trim();
@@ -301,6 +273,7 @@ export async function createEndpointAction(
     return { error: "Tên endpoint, Base URL và Model mặc định là bắt buộc." };
   }
 
+  const endpointType = VALID_ENDPOINT_TYPES.has(rawType) ? rawType : "image";
   const protocol = VALID_PROTOCOLS.has(rawProtocol)
     ? rawProtocol
     : "openai-images-edit";
@@ -308,6 +281,7 @@ export async function createEndpointAction(
   const supabase = await createClient();
   const { error } = await supabase.from("api_endpoints").insert({
     name,
+    endpoint_type: endpointType,
     provider,
     base_url: baseUrl,
     endpoint_path: endpointPath,
@@ -340,6 +314,7 @@ export async function updateEndpointAction(
 
   const id = String(formData.get("id") ?? "").trim();
   const name = String(formData.get("name") ?? "").trim();
+  const rawType = String(formData.get("endpointType") ?? "image") as ApiEndpointType;
   const provider = String(formData.get("provider") ?? "woku").trim() || "woku";
   const baseUrl = String(formData.get("baseUrl") ?? "").trim();
   const endpointPath = String(formData.get("endpointPath") ?? "").trim();
@@ -347,7 +322,8 @@ export async function updateEndpointAction(
     formData.get("protocol") ?? "openai-images-edit"
   ) as ApiEndpointProtocol;
   const defaultModel = String(formData.get("defaultModel") ?? "").trim();
-  const authHeader = String(formData.get("authHeader") ?? "Authorization").trim() || "Authorization";
+  const authHeader =
+    String(formData.get("authHeader") ?? "Authorization").trim() || "Authorization";
   const authPrefix = String(formData.get("authPrefix") ?? "Bearer ");
   const providerApiKey = String(formData.get("providerApiKey") ?? "").trim();
   const notes = String(formData.get("notes") ?? "").trim();
@@ -356,6 +332,7 @@ export async function updateEndpointAction(
     return { error: "Thiếu thông tin bắt buộc để cập nhật endpoint." };
   }
 
+  const endpointType = VALID_ENDPOINT_TYPES.has(rawType) ? rawType : "image";
   const protocol = VALID_PROTOCOLS.has(rawProtocol)
     ? rawProtocol
     : "openai-images-edit";
@@ -365,6 +342,7 @@ export async function updateEndpointAction(
     .from("api_endpoints")
     .update({
       name,
+      endpoint_type: endpointType,
       provider,
       base_url: baseUrl,
       endpoint_path: endpointPath,
@@ -429,9 +407,9 @@ export async function deleteEndpointAction(
   return { success: "Đã xóa endpoint." };
 }
 
-/* ==================== API KEYS ACTIONS ==================== */
+/* ==================== USER ACCOUNT & PER-ACCOUNT API KEYS ==================== */
 
-export async function createApiKeyAction(
+export async function updateUserAccountAction(
   _prev: AdminActionResult,
   formData: FormData
 ): Promise<AdminActionResult> {
@@ -442,102 +420,43 @@ export async function createApiKeyAction(
     return { error: err instanceof Error ? err.message : "Unauthorized" };
   }
 
-  const label = String(formData.get("label") ?? "").trim();
-  const accessKeyInput = String(formData.get("accessKey") ?? "").trim();
-  const providerApiKey = String(formData.get("providerApiKey") ?? "").trim();
-  const miniAppIdRaw = String(formData.get("miniAppId") ?? "").trim();
-  const usageLimitRaw = String(formData.get("usageLimit") ?? "").trim();
+  const profileId = String(formData.get("profileId") ?? "").trim();
+  const nextRole = String(formData.get("role") ?? "member") as UserRole;
+  const imageApiKey = String(formData.get("imageApiKey") ?? "").trim();
+  const chatApiKey = String(formData.get("chatApiKey") ?? "").trim();
 
-  if (!label) {
-    return { error: "Tên người dùng / nhãn API key là bắt buộc." };
-  }
-
-  const accessKey = accessKeyInput || generateModernApiKey();
-  const usageLimit = usageLimitRaw ? Number(usageLimitRaw) : null;
-  if (usageLimit !== null && (!Number.isFinite(usageLimit) || usageLimit <= 0)) {
-    return { error: "Giới hạn lượt dùng phải là số nguyên dương hoặc để trống." };
+  if (!profileId || (nextRole !== "admin" && nextRole !== "member")) {
+    return { error: "Thông tin tài khoản không hợp lệ." };
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("api_keys").insert({
-    label,
-    access_key: accessKey,
-    provider_api_key: providerApiKey,
-    mini_app_id: miniAppIdRaw || null,
-    usage_limit: usageLimit,
-    is_active: true,
-    created_by: session.userId,
-  });
 
-  if (error) {
-    return { error: error.message };
+  if (profileId === session.userId && nextRole !== "admin") {
+    const { count } = await supabase
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "admin");
+
+    if ((count ?? 0) <= 1) {
+      return {
+        error: "Không thể hạ quyền của chính bạn khi hệ thống chỉ còn 1 Admin.",
+      };
+    }
   }
 
-  revalidatePath("/admin");
-  return { success: `Đã cấp API key cho "${label}": ${accessKey}` };
-}
-
-export async function toggleApiKeyAction(
-  id: string,
-  nextActive: boolean
-): Promise<AdminActionResult> {
-  try {
-    await assertAdmin();
-  } catch (err) {
-    return { error: err instanceof Error ? err.message : "Unauthorized" };
-  }
-
-  const supabase = await createClient();
   const { error } = await supabase
-    .from("api_keys")
-    .update({ is_active: nextActive })
-    .eq("id", id);
+    .from("profiles")
+    .update({
+      role: nextRole,
+      image_api_key: imageApiKey,
+      chat_api_key: chatApiKey,
+    })
+    .eq("id", profileId);
 
   if (error) {
     return { error: error.message };
   }
 
   revalidatePath("/admin");
-  return { success: nextActive ? "Đã mở khóa API key." : "Đã khóa API key." };
-}
-
-export async function resetApiKeyUsageAction(
-  id: string
-): Promise<AdminActionResult> {
-  try {
-    await assertAdmin();
-  } catch (err) {
-    return { error: err instanceof Error ? err.message : "Unauthorized" };
-  }
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("api_keys")
-    .update({ usage_count: 0 })
-    .eq("id", id);
-
-  if (error) {
-    return { error: error.message };
-  }
-
-  revalidatePath("/admin");
-  return { success: "Đã đặt lại số lượt sử dụng về 0." };
-}
-
-export async function deleteApiKeyAction(id: string): Promise<AdminActionResult> {
-  try {
-    await assertAdmin();
-  } catch (err) {
-    return { error: err instanceof Error ? err.message : "Unauthorized" };
-  }
-
-  const supabase = await createClient();
-  const { error } = await supabase.from("api_keys").delete().eq("id", id);
-
-  if (error) {
-    return { error: error.message };
-  }
-
-  revalidatePath("/admin");
-  return { success: "Đã xóa API key." };
+  return { success: "Đã lưu phân quyền và API Key cho tài khoản." };
 }

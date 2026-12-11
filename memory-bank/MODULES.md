@@ -10,11 +10,10 @@
 - **Theme:** Đen trắng hiện đại (Light & Dark Monochrome)
 - **Triển khai:** GitHub (`duongviethuy/ModernOne`) → Vercel (`https://modern.io.vn` & `https://app.modern.io.vn`)
 - **Backend / Database:** Supabase Cloud (`ModernOne` · `ap-northeast-1` · Postgres 17)
-  - Bảng `public.profiles`: lưu thông tin tài khoản và phân quyền (`admin` | `member`), tự động tạo qua trigger `private.handle_new_user()` (tài khoản đăng ký đầu tiên tự nhận quyền `admin`).
-  - Bảng `public.mini_apps`: lưu cấu hình toàn bộ mini-apps (tên, slug, route, icon, trạng thái, bật/tắt, thứ tự, `endpoint_id`, `model_override`).
-  - Bảng `public.api_endpoints`: lưu danh sách nhà cung cấp / endpoint AI (Base URL, path, protocol, model mặc định, header auth, provider key) do Admin quản lý và gắn riêng cho từng mini-app.
-  - Bảng `public.api_keys`: lưu danh sách API key cấp riêng cho từng người dùng (`access_key`, `provider_api_key` tùy chọn, phạm vi mini-app, giới hạn lượt dùng, bộ đếm `usage_count`).
-  - Bảo mật: Bật RLS trên toàn bộ bảng `public`, hàm kiểm tra `private.is_admin()` và hàm giải quyết thực thi `private.resolve_app_execution()` đặt trong schema `private`.
+  - Bảng `public.profiles`: lưu thông tin tài khoản, phân quyền (`admin` | `member`) và API Key riêng theo từng tài khoản (`image_api_key`, `chat_api_key`), tự động tạo qua trigger `private.handle_new_user()`.
+  - Bảng `public.mini_apps`: lưu cấu hình toàn bộ mini-apps (tên, slug, route, icon, trạng thái, bật/tắt, thứ tự, `access_mode: 'free' | 'auth_required'`, `endpoint_id`, `model_override`).
+  - Bảng `public.api_endpoints`: lưu danh sách nhà cung cấp / endpoint AI phân loại rõ `endpoint_type` (`'image' | 'chat'`), Base URL, path, protocol, model mặc định, header auth và key dự phòng.
+  - Bảo mật: Bật RLS trên toàn bộ bảng `public`, hàm kiểm tra `private.is_admin()` và hàm giải quyết thực thi theo phiên đăng nhập `private.resolve_user_app_execution()` đặt trong schema `private`.
 
 ---
 
@@ -23,14 +22,14 @@
 | Module | Thư mục mã nguồn | Route | Trạng thái | Mô tả chức năng |
 | :--- | :--- | :--- | :--- | :--- |
 | **Supabase Core & Proxy** | `src/lib/supabase/`, `src/lib/subdomain.ts`, `src/proxy.ts` | Core | `active` | Khởi tạo Supabase Browser/Server SSR client (`@supabase/ssr`), làm mới session cookie, chặn truy cập `/admin` khi chưa đăng nhập và định tuyến subdomain `app.modern.io.vn` (`/` → `/portal`, `/<slug>` → `/apps/<slug>`). |
-| **Public App Portal** | `src/modules/portal/`, `src/app/portal/` | `app.modern.io.vn/` (`/portal`) | `active` | Cổng ứng dụng công khai dạng lưới ô vuông (`aspect-square`) cho subdomain `app.*` kèm tìm kiếm, lọc theo danh mục và thanh điều hướng công khai `PortalAppChrome` khi mở mini-app. |
-| **Auth Module** | `src/modules/auth/`, `src/app/login/` | `/login` | `active` | Đăng nhập / Đăng ký tài khoản qua Supabase Auth (Email + Password), Server Actions (`signInAction`, `signUpAction`, `signOutAction`) và đọc `getSessionContext()`. |
-| **Admin Console** | `src/modules/admin/`, `src/app/(shell)/admin/` | `/admin` | `active` | Trang quản trị yêu cầu quyền `admin`. Quản lý `mini_apps` (gắn endpoint riêng cho từng mini-app), quản lý `api_endpoints` (thay đổi nhà cung cấp/endpoint linh hoạt), cấp phát `api_keys` riêng cho từng người dùng và phân quyền `profiles`. |
-| **AI Provider Core** | `src/lib/ai-provider.ts` | Core | `active` | Tầng thực thi AI dùng chung hỗ trợ đa giao thức (`openai-images-edit`, `openai-images-gen`, `openai-chat`, `gemini-native`), xác thực API key người dùng và tra cứu endpoint của mini-app qua Supabase RPC. |
-| **Core Shell & Theme** | `src/components/shell/` | Toàn cục (`(shell)`) | `active` | Khung ứng dụng chung: Sidebar, Drawer mobile, Header breadcrumb, nút Admin/Đăng nhập, Logo, chuyển đổi Light/Dark monochrome. |
-| **App Registry & Guard** | `src/config/apps.ts`, `src/lib/app-guard.ts` | Core | `active` | Đọc danh sách mini-apps trực tiếp từ Supabase (`public.mini_apps`), fallback an toàn, và chặn URL (`404`) qua `requireAppEnabled()` khi module bị ẩn. |
-| **Hub Overview** | `src/app/(shell)/page.tsx` | `/` | `active` | Trang chủ trung tâm hiển thị thống kê và launcher các mini-apps đang bật từ Supabase. |
-| **Ảnh Thẻ AI** | `src/modules/id-photo/`, `src/app/(shell)/apps/id-photo/`, `src/app/api/apps/id-photo/generate/` | `/apps/id-photo` (`app.modern.io.vn/id-photo`) | `active` | Mini-app tạo ảnh thẻ AI chuẩn studio (8 màu nền, 2 khung hình 2:3 & 1:1, 4 trang phục, 6 tùy chọn làm đẹp, so sánh trước/sau, tải ảnh), chạy qua Endpoint gắn trong Admin và API key riêng của người dùng. |
+| **Public App Portal** | `src/modules/portal/`, `src/app/portal/` | `app.modern.io.vn/` (`/portal`) | `active` | Cổng ứng dụng dạng lưới ô vuông (`aspect-square`) cho subdomain `app.*`, phân loại **Miễn phí** và **Cần đăng nhập**, kèm thanh đăng nhập/đăng xuất và `PortalAppChrome`. |
+| **Auth Module** | `src/modules/auth/`, `src/app/login/` | `/login` | `active` | Đăng nhập / Đăng ký tài khoản qua Supabase Auth (Email + Password) trên cả root domain và `app.*`, Server Actions (`signInAction`, `signUpAction`, `signOutAction`) và đọc `getSessionContext()`. |
+| **Admin Console** | `src/modules/admin/`, `src/app/admin/` | `modern.io.vn/admin` | `active` | Trang quản trị độc lập với **Sidebar điều hướng** (Cài đặt Mini-Apps, API Endpoints Tạo ảnh/Chat, Tài khoản & cấp 1–2 API Key riêng cho mỗi tài khoản). |
+| **AI Provider Core** | `src/lib/ai-provider.ts` | Core | `active` | Tầng thực thi AI dùng chung hỗ trợ đa giao thức (`openai-images-edit`, `openai-images-gen`, `openai-chat`, `gemini-native`), tự lấy API Key theo phiên đăng nhập và loại endpoint (`image` / `chat`). |
+| **Core Shell & Theme** | `src/components/shell/` | Core | `active` | Các thành phần nền tảng dùng chung: Logo (`BrandLogo`), biểu tượng ứng dụng (`AppIcon`), chuyển đổi Light/Dark monochrome (`ThemeToggle`). |
+| **App Registry & Guard** | `src/config/apps.ts`, `src/lib/app-guard.ts` | Core | `active` | Đọc danh sách mini-apps trực tiếp từ Supabase (`public.mini_apps`), kiểm tra ẩn/hiện (`404`) và kiểm tra `access_mode === 'auth_required'` qua `requireAppEnabled()`. |
+| **Landing Page** | `src/app/page.tsx` | `modern.io.vn/` | `active` | Trang giới thiệu thuần túy cho domain chính, dẫn sang App Portal (`app.modern.io.vn`) và trang Quản trị (`/admin`). |
+| **Ảnh Thẻ AI** | `src/modules/id-photo/`, `src/app/(shell)/apps/id-photo/`, `src/app/api/apps/id-photo/generate/` | `app.modern.io.vn/id-photo` | `active` | Mini-app tạo ảnh thẻ AI chuẩn studio (`auth_required`), tự dùng `image_api_key` của tài khoản đã đăng nhập qua Endpoint gắn trong Admin. |
 | **Quick Notes** | `src/modules/notes/` | `/apps/notes` | `active` | Mini-app ghi chú nhanh tối giản (tạo, sửa, tìm kiếm, xóa), lưu cục bộ bằng `localStorage`. |
 | **Module Registry** | `src/modules/registry/` | `/apps/registry` | `active` | Giao diện tra cứu danh sách mini-apps đồng bộ từ Supabase. |
 | **Analytics** *(mẫu ẩn)* | `src/app/(shell)/apps/analytics/` | `/apps/analytics` | `hidden` | Module mẫu mặc định đang ẩn trong Supabase; khi bật ở `/admin` sẽ truy cập được ngay mà không cần deploy lại. |
@@ -38,6 +37,17 @@
 ---
 
 ## 3. Nhật ký Thay đổi (Changelog)
+
+### 2026-12-11 — Đợt 7: Tách Landing Page, Sidebar Admin, Cấp API Key theo Tài khoản & Phân loại Miễn phí/Đăng nhập
+- Xử lý triệt để 2 Next.js 16 prerender issues bằng cách tắt `cacheComponents` / `partialPrefetching` trong `next.config.ts`.
+- Tách `modern.io.vn/` thành Landing Page độc lập (`src/app/page.tsx`); toàn bộ `/apps/*` trên root domain tự động chuyển hướng sang subdomain `app.modern.io.vn/<slug>`.
+- Áp dụng migration `simplify_account_api_keys_and_access_modes`:
+  - Thêm `endpoint_type` (`image` | `chat`) vào `public.api_endpoints`.
+  - Thêm `access_mode` (`free` | `auth_required`) vào `public.mini_apps` (đặt `id-photo` là `auth_required`).
+  - Thêm `image_api_key` và `chat_api_key` trực tiếp vào `public.profiles`; xóa bảng `public.api_keys` dư thừa.
+  - Tạo hàm `private.resolve_user_app_execution()` + `public.resolve_user_app_execution()` tự động lấy API key của user đang đăng nhập theo loại endpoint.
+- Chuyển toàn bộ điều hướng Admin (Cài đặt Mini-Apps, API Endpoints, Tài khoản & API Key) vào Sidebar riêng tại `src/app/admin/page.tsx` + `src/modules/admin/AdminView.tsx` + `UsersPanel.tsx`; hiển thị rõ địa chỉ endpoint đầy đủ khi gắn cho Mini-App.
+- Nâng cấp App Portal (`app.modern.io.vn`) phân loại **Miễn phí** vs **Cần đăng nhập** + đăng nhập trực tiếp trên `app.*`, và đơn giản hóa mini-app **Ảnh Thẻ AI** dùng trực tiếp phiên đăng nhập (không cần modal nhập key riêng).
 
 ### 2026-12-11 — Đợt 6: Quản lý Endpoints / API Keys trên Supabase & Mini-App Ảnh Thẻ AI
 - Áp dụng migration `add_api_endpoints_keys_and_id_photo_app` trên Supabase:

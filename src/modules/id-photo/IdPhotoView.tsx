@@ -1,20 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  AlertCircle,
   ArrowLeftRight,
   Check,
+  CheckCircle2,
   Download,
-  KeyRound,
   Loader2,
-  Lock,
   Shirt,
   Sparkles,
   Trash2,
-  Unlock,
   Upload,
   UserRound,
-  X,
 } from "lucide-react";
 import {
   buildIdPhotoXmlPrompt,
@@ -24,29 +22,14 @@ import {
   ID_TOGGLES,
 } from "./presets";
 
-const API_KEY_STORAGE = "modern_one_id_photo_api_key";
-const API_KEY_EVENT = "modern_one_id_photo_api_key_change";
 const TIMEOUT_MS = 300_000;
 
-function subscribeApiKey(callback: () => void) {
-  window.addEventListener("storage", callback);
-  window.addEventListener(API_KEY_EVENT, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(API_KEY_EVENT, callback);
-  };
-}
-
-function getApiKeySnapshot(): string {
-  try {
-    return (localStorage.getItem(API_KEY_STORAGE) || "").trim();
-  } catch {
-    return "";
-  }
-}
-
-function getServerApiKeySnapshot(): string {
-  return "";
+interface IdPhotoViewProps {
+  isReady: boolean;
+  setupError: string | null;
+  endpointLabel: string | null;
+  isAdmin: boolean;
+  adminUsersUrl: string;
 }
 
 async function optimizeImage(file: File): Promise<File> {
@@ -97,18 +80,15 @@ async function optimizeImage(file: File): Promise<File> {
   });
 }
 
-export function IdPhotoView() {
+export function IdPhotoView({
+  isReady,
+  setupError,
+  endpointLabel,
+  isAdmin,
+  adminUsersUrl,
+}: IdPhotoViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
-
-  const apiKey = useSyncExternalStore(
-    subscribeApiKey,
-    getApiKeySnapshot,
-    getServerApiKeySnapshot
-  );
-  const [keyModalOpen, setKeyModalOpen] = useState(false);
-  const [keyDraft, setKeyDraft] = useState("");
-  const [keyModalError, setKeyModalError] = useState("");
 
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [sourcePreview, setSourcePreview] = useState<string | null>(null);
@@ -145,25 +125,6 @@ export function IdPhotoView() {
 
   const activeBg =
     ID_BACKGROUNDS.find((b) => b.id === selectedBgId) ?? ID_BACKGROUNDS[2];
-
-  const openKeyModal = (errorHint = "") => {
-    setKeyDraft(apiKey);
-    setKeyModalError(errorHint);
-    setKeyModalOpen(true);
-  };
-
-  const saveApiKey = () => {
-    const trimmed = keyDraft.trim();
-    try {
-      if (trimmed) localStorage.setItem(API_KEY_STORAGE, trimmed);
-      else localStorage.removeItem(API_KEY_STORAGE);
-      window.dispatchEvent(new Event(API_KEY_EVENT));
-    } catch {
-      // ignore
-    }
-    setKeyModalOpen(false);
-    setKeyModalError("");
-  };
 
   const handleFile = async (file: File | undefined | null) => {
     if (!file) return;
@@ -205,11 +166,6 @@ export function IdPhotoView() {
       return;
     }
 
-    if (!apiKey) {
-      openKeyModal("Vui lòng nhập API Key được cấp để tạo ảnh thẻ.");
-      return;
-    }
-
     const prompt = buildIdPhotoXmlPrompt({
       bgId: selectedBgId,
       outfitId: selectedOutfitId,
@@ -236,21 +192,15 @@ export function IdPhotoView() {
     try {
       const res = await fetch("/api/apps/id-photo/generate", {
         method: "POST",
-        headers: {
-          "X-Modern-Api-Key": apiKey,
-        },
         body: form,
         signal: controller.signal,
       });
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const msg =
-          data?.error || `Không thể tạo ảnh lúc này (HTTP ${res.status}).`;
-        if (res.status === 401) {
-          openKeyModal(msg);
-        }
-        throw new Error(msg);
+        throw new Error(
+          data?.error || `Không thể tạo ảnh lúc này (HTTP ${res.status}).`
+        );
       }
 
       if (!data?.image) {
@@ -323,28 +273,35 @@ export function IdPhotoView() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => openKeyModal()}
-          className={`inline-flex h-10 w-fit items-center gap-2 rounded-xl border px-4 text-xs font-medium transition-colors cursor-pointer ${
-            apiKey
-              ? "border-foreground bg-foreground text-background hover:opacity-90"
-              : "border-border bg-surface-elevated text-foreground hover:border-foreground"
-          }`}
-        >
-          {apiKey ? (
-            <>
-              <Unlock className="h-3.5 w-3.5" />
-              <span>Đã nhập API Key</span>
-            </>
-          ) : (
-            <>
-              <Lock className="h-3.5 w-3.5" />
-              <span>Nhập API Key</span>
-            </>
-          )}
-        </button>
+        {isReady ? (
+          <div className="inline-flex w-fit items-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2 font-mono text-[11px] text-foreground">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+            <span>{endpointLabel || "API sẵn sàng"}</span>
+          </div>
+        ) : (
+          <div className="inline-flex w-fit items-center gap-2 rounded-xl border border-foreground/40 bg-surface px-3.5 py-2 text-xs text-foreground">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>Chưa cấu hình API Key</span>
+          </div>
+        )}
       </div>
+
+      {/* Setup Warning if account has no Image API Key yet */}
+      {!isReady && setupError && (
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-foreground/30 bg-surface-elevated p-4 sm:flex-row sm:items-center">
+          <p className="text-xs leading-relaxed text-foreground">
+            <strong>Chưa thể tạo ảnh:</strong> {setupError}
+          </p>
+          {isAdmin && (
+            <a
+              href={adminUsersUrl}
+              className="inline-flex h-8 shrink-0 items-center rounded-lg bg-accent px-3.5 text-xs font-medium text-accent-foreground hover:opacity-90"
+            >
+              Mở Admin → Cấp API Key
+            </a>
+          )}
+        </div>
+      )}
 
       {/* Main 2-Column Studio Grid */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
@@ -663,7 +620,7 @@ export function IdPhotoView() {
             <div className="mt-4 flex gap-2.5">
               <button
                 type="button"
-                disabled={isGenerating}
+                disabled={isGenerating || !isReady}
                 onClick={handleGenerate}
                 className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-medium text-accent-foreground transition-opacity hover:opacity-90 disabled:opacity-50 cursor-pointer"
               >
@@ -751,9 +708,7 @@ export function IdPhotoView() {
                 <div className="flex flex-col items-center gap-3">
                   <div
                     className={`flex items-center justify-center rounded-xl border-2 border-dashed border-border-strong bg-background text-muted ${
-                      selectedRatio === "1:1"
-                        ? "h-40 w-40"
-                        : "h-48 w-32"
+                      selectedRatio === "1:1" ? "h-40 w-40" : "h-48 w-32"
                     }`}
                   >
                     <UserRound className="h-10 w-10 opacity-40" />
@@ -793,84 +748,6 @@ export function IdPhotoView() {
           </section>
         </div>
       </div>
-
-      {/* API Key Modal */}
-      {keyModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
-          onClick={() => setKeyModalOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="id-photo-key-title"
-            className="w-full max-w-md rounded-2xl border border-border bg-surface-elevated p-6 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-foreground" />
-                <h3
-                  id="id-photo-key-title"
-                  className="text-base font-semibold text-foreground"
-                >
-                  API Key sử dụng ứng dụng
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setKeyModalOpen(false)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted hover:text-foreground cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <p className="mt-2 text-xs leading-relaxed text-muted">
-              Nhập API Key riêng được quản trị viên cấp (dạng{" "}
-              <code className="font-mono text-foreground">mo_live_...</code> hoặc{" "}
-              <code className="font-mono text-foreground">sk-...</code>). Key được
-              lưu cục bộ trên trình duyệt này.
-            </p>
-
-            <input
-              type="password"
-              value={keyDraft}
-              onChange={(e) => setKeyDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") saveApiKey();
-                if (e.key === "Escape") setKeyModalOpen(false);
-              }}
-              placeholder="Nhập API Key của bạn..."
-              autoFocus
-              className="mt-4 h-10 w-full rounded-xl border border-border bg-background px-3.5 font-mono text-sm text-foreground focus:border-foreground focus:outline-none"
-            />
-
-            {keyModalError && (
-              <p className="mt-2 text-xs text-foreground">
-                <strong>Lưu ý:</strong> {keyModalError}
-              </p>
-            )}
-
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setKeyModalOpen(false)}
-                className="inline-flex h-9 items-center rounded-lg border border-border px-4 text-xs font-medium text-foreground hover:bg-surface-hover cursor-pointer"
-              >
-                Đóng
-              </button>
-              <button
-                type="button"
-                onClick={saveApiKey}
-                className="inline-flex h-9 items-center rounded-lg bg-accent px-4 text-xs font-medium text-accent-foreground hover:opacity-90 cursor-pointer"
-              >
-                Lưu API Key
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
