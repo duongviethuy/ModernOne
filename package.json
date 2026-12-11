@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:pptmass": "npm --prefix apps/pptmass run dev -- -p 3001",
     "build": "next build",
+    "build:pptmass": "npm --prefix apps/pptmass run build",
     "start": "next start",
     "lint": "eslint"
   },

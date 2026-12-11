@@ -169,7 +169,8 @@ export async function executeImageGeneration(
   }
 
   const targetUrl = buildEndpointUrl(baseUrl, endpointPath, model);
-  const authValue = `${authPrefix}${apiKey}`;
+  const cleanPrefix = authPrefix.trim();
+  const authValue = cleanPrefix ? `${cleanPrefix} ${apiKey.trim()}` : apiKey.trim();
 
   if (protocol === "openai-images-edit") {
     const form = new FormData();
