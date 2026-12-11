@@ -4,19 +4,24 @@ import { useActionState, useState, useTransition } from "react";
 import {
   Eye,
   EyeOff,
+  KeyRound,
   Layers,
   LogOut,
   Pencil,
   Plus,
+  Server,
   Shield,
   Trash2,
   Users,
   X,
 } from "lucide-react";
 import type { MiniAppConfig } from "@/config/apps";
+import type { ApiEndpointConfig, ApiKeyRecord } from "@/lib/ai-provider";
 import { AppIcon } from "@/components/shell/AppIcon";
 import { signOutAction } from "@/modules/auth/actions";
 import type { UserProfile, UserRole } from "@/modules/auth/session";
+import { EndpointsPanel } from "./EndpointsPanel";
+import { ApiKeysPanel } from "./ApiKeysPanel";
 import {
   createMiniAppAction,
   deleteMiniAppAction,
@@ -31,6 +36,8 @@ interface AdminViewProps {
   currentUserEmail: string;
   apps: MiniAppConfig[];
   profiles: UserProfile[];
+  endpoints: ApiEndpointConfig[];
+  apiKeys: ApiKeyRecord[];
 }
 
 const initialResult: AdminActionResult = {};
@@ -40,8 +47,12 @@ export function AdminView({
   currentUserEmail,
   apps,
   profiles,
+  endpoints,
+  apiKeys,
 }: AdminViewProps) {
-  const [activeTab, setActiveTab] = useState<"apps" | "users">("apps");
+  const [activeTab, setActiveTab] = useState<
+    "apps" | "endpoints" | "keys" | "users"
+  >("apps");
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingApp, setEditingApp] = useState<MiniAppConfig | null>(null);
   const [feedback, setFeedback] = useState<AdminActionResult | null>(null);
@@ -72,8 +83,9 @@ export function AdminView({
   const activeAppsCount = apps.filter(
     (app) => app.enabled && app.status !== "hidden"
   ).length;
-  const hiddenAppsCount = apps.length - activeAppsCount;
-  const adminCount = profiles.filter((p) => p.role === "admin").length;
+  const activeEndpointsCount = endpoints.filter((e) => e.isActive).length;
+  const activeKeysCount = apiKeys.filter((k) => k.isActive).length;
+  const endpointMap = new Map(endpoints.map((ep) => [ep.id, ep]));
 
   const handleToggle = (app: MiniAppConfig) => {
     const nextEnabled = !(app.enabled && app.status !== "hidden");
@@ -179,37 +191,43 @@ export function AdminView({
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div className="rounded-2xl border border-border bg-surface p-5">
           <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
-            Tổng Mini-Apps
+            Mini-Apps (Hiện / Tổng)
           </p>
           <p className="mt-2 text-2xl font-semibold text-foreground">
-            {apps.length}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-border bg-surface p-5">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
-            Đang hiển thị
-          </p>
-          <p className="mt-2 text-2xl font-semibold text-foreground">
-            {activeAppsCount}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-border bg-surface p-5">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
-            Đang ẩn
-          </p>
-          <p className="mt-2 text-2xl font-semibold text-muted">
-            {hiddenAppsCount}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-border bg-surface p-5">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
-            Tài khoản / Admin
-          </p>
-          <p className="mt-2 text-2xl font-semibold text-foreground">
-            {profiles.length}{" "}
+            {activeAppsCount}{" "}
             <span className="font-mono text-xs font-normal text-muted">
-              ({adminCount} admin)
+              / {apps.length}
             </span>
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border bg-surface p-5">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+            API Endpoints
+          </p>
+          <p className="mt-2 text-2xl font-semibold text-foreground">
+            {activeEndpointsCount}{" "}
+            <span className="font-mono text-xs font-normal text-muted">
+              / {endpoints.length}
+            </span>
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border bg-surface p-5">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+            API Keys Đang Mở
+          </p>
+          <p className="mt-2 text-2xl font-semibold text-foreground">
+            {activeKeysCount}{" "}
+            <span className="font-mono text-xs font-normal text-muted">
+              / {apiKeys.length}
+            </span>
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border bg-surface p-5">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+            Tài khoản
+          </p>
+          <p className="mt-2 text-2xl font-semibold text-foreground">
+            {profiles.length}
           </p>
         </div>
       </div>
@@ -301,6 +319,9 @@ export function AdminView({
                 className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-foreground focus:outline-none"
               >
                 <option value="box">Box</option>
+                <option value="camera">Camera (Ảnh thẻ)</option>
+                <option value="image">Image</option>
+                <option value="sparkles">Sparkles (AI)</option>
                 <option value="file-text">File Text</option>
                 <option value="layers">Layers</option>
                 <option value="bar-chart">Bar Chart</option>
@@ -355,6 +376,35 @@ export function AdminView({
                 name="tags"
                 placeholder="Core, Team"
                 className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-foreground focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="block font-mono text-[11px] uppercase tracking-wider text-muted">
+                Gắn API Endpoint (tùy chọn)
+              </label>
+              <select
+                name="endpointId"
+                defaultValue=""
+                className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-foreground focus:outline-none"
+              >
+                <option value="">-- Không dùng API Endpoint --</option>
+                {endpoints.map((ep) => (
+                  <option key={ep.id} value={ep.id}>
+                    {ep.name} ({ep.defaultModel})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block font-mono text-[11px] uppercase tracking-wider text-muted">
+                Model Override (tùy chọn)
+              </label>
+              <input
+                name="modelOverride"
+                placeholder="Để trống = theo Endpoint"
+                className="h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-sm text-foreground focus:border-foreground focus:outline-none"
               />
             </div>
 
@@ -466,6 +516,9 @@ export function AdminView({
                 className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-foreground focus:outline-none"
               >
                 <option value="box">Box</option>
+                <option value="camera">Camera (Ảnh thẻ)</option>
+                <option value="image">Image</option>
+                <option value="sparkles">Sparkles (AI)</option>
                 <option value="file-text">File Text</option>
                 <option value="layers">Layers</option>
                 <option value="bar-chart">Bar Chart</option>
@@ -523,6 +576,36 @@ export function AdminView({
               />
             </div>
 
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="block font-mono text-[11px] uppercase tracking-wider text-muted">
+                Gắn API Endpoint
+              </label>
+              <select
+                name="endpointId"
+                defaultValue={editingApp.endpointId ?? ""}
+                className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-foreground focus:outline-none"
+              >
+                <option value="">-- Không dùng API Endpoint --</option>
+                {endpoints.map((ep) => (
+                  <option key={ep.id} value={ep.id}>
+                    {ep.name} ({ep.defaultModel})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block font-mono text-[11px] uppercase tracking-wider text-muted">
+                Model Override
+              </label>
+              <input
+                name="modelOverride"
+                defaultValue={editingApp.modelOverride ?? ""}
+                placeholder="Để trống = theo Endpoint"
+                className="h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-sm text-foreground focus:border-foreground focus:outline-none"
+              />
+            </div>
+
             <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
               <label className="block font-mono text-[11px] uppercase tracking-wider text-muted">
                 Mô tả ngắn
@@ -555,30 +638,54 @@ export function AdminView({
       )}
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-border">
+      <div className="flex items-center gap-1 overflow-x-auto border-b border-border">
         <button
           type="button"
           onClick={() => setActiveTab("apps")}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+          className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
             activeTab === "apps"
               ? "border-foreground text-foreground"
               : "border-transparent text-muted hover:text-foreground"
           }`}
         >
           <Layers className="h-4 w-4" />
-          Quản lý Mini-Apps ({apps.length})
+          Mini-Apps ({apps.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("endpoints")}
+          className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+            activeTab === "endpoints"
+              ? "border-foreground text-foreground"
+              : "border-transparent text-muted hover:text-foreground"
+          }`}
+        >
+          <Server className="h-4 w-4" />
+          Endpoints ({endpoints.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("keys")}
+          className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+            activeTab === "keys"
+              ? "border-foreground text-foreground"
+              : "border-transparent text-muted hover:text-foreground"
+          }`}
+        >
+          <KeyRound className="h-4 w-4" />
+          API Keys ({apiKeys.length})
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("users")}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+          className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
             activeTab === "users"
               ? "border-foreground text-foreground"
               : "border-transparent text-muted hover:text-foreground"
           }`}
         >
           <Users className="h-4 w-4" />
-          Tài khoản &amp; Phân quyền ({profiles.length})
+          Tài khoản ({profiles.length})
         </button>
       </div>
 
@@ -613,6 +720,12 @@ export function AdminView({
                           <span className="font-mono text-[11px] text-muted">
                             v{app.version}
                           </span>
+                          {app.endpointId && endpointMap.get(app.endpointId) && (
+                            <span className="inline-flex items-center gap-1 rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-foreground">
+                              <Server className="h-2.5 w-2.5" />
+                              {endpointMap.get(app.endpointId)?.name}
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs text-muted">
                           {app.shortDescription || "Chưa có mô tả."}
@@ -672,6 +785,10 @@ export function AdminView({
             )}
           </div>
         </div>
+      ) : activeTab === "endpoints" ? (
+        <EndpointsPanel endpoints={endpoints} onFeedback={setFeedback} />
+      ) : activeTab === "keys" ? (
+        <ApiKeysPanel apiKeys={apiKeys} apps={apps} onFeedback={setFeedback} />
       ) : (
         <div className="overflow-hidden rounded-2xl border border-border bg-surface-elevated">
           <div className="divide-y divide-border">

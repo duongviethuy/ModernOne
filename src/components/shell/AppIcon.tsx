@@ -1,8 +1,11 @@
 import {
   BarChart3,
   Box,
+  Camera,
   FileText,
+  Image as ImageIcon,
   Layers,
+  Sparkles,
   Terminal,
   type LucideProps,
 } from "lucide-react";
@@ -22,6 +25,12 @@ export function AppIcon({ name, ...props }: AppIconProps) {
       return <BarChart3 {...props} />;
     case "terminal":
       return <Terminal {...props} />;
+    case "camera":
+      return <Camera {...props} />;
+    case "sparkles":
+      return <Sparkles {...props} />;
+    case "image":
+      return <ImageIcon {...props} />;
     case "box":
     default:
       return <Box {...props} />;

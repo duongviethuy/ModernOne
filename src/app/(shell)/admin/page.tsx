@@ -7,6 +7,11 @@ import { createClient } from "@/lib/supabase/server";
 import { signOutAction } from "@/modules/auth/actions";
 import { getSessionContext, type UserProfile } from "@/modules/auth/session";
 import { AdminView } from "@/modules/admin/AdminView";
+import type {
+  ApiEndpointConfig,
+  ApiEndpointProtocol,
+  ApiKeyRecord,
+} from "@/lib/ai-provider";
 
 export const metadata: Metadata = {
   title: "Admin",
@@ -58,13 +63,56 @@ export default async function AdminPage() {
   }
 
   const supabase = await createClient();
-  const [apps, { data: profiles }] = await Promise.all([
-    getAllAppsFromDB(),
-    supabase
-      .from("profiles")
-      .select("id, email, full_name, role, created_at, updated_at")
-      .order("created_at", { ascending: true }),
-  ]);
+  const [apps, { data: profiles }, { data: rawEndpoints }, { data: rawKeys }] =
+    await Promise.all([
+      getAllAppsFromDB(),
+      supabase
+        .from("profiles")
+        .select("id, email, full_name, role, created_at, updated_at")
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("api_endpoints")
+        .select(
+          "id, name, provider, base_url, endpoint_path, protocol, default_model, auth_header, auth_prefix, provider_api_key, is_active, notes, created_at"
+        )
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("api_keys")
+        .select(
+          "id, label, access_key, provider_api_key, mini_app_id, is_active, usage_count, usage_limit, last_used_at, expires_at, created_at"
+        )
+        .order("created_at", { ascending: false }),
+    ]);
+
+  const endpoints: ApiEndpointConfig[] = (rawEndpoints ?? []).map((row) => ({
+    id: row.id,
+    name: row.name,
+    provider: row.provider,
+    baseUrl: row.base_url,
+    endpointPath: row.endpoint_path,
+    protocol: row.protocol as ApiEndpointProtocol,
+    defaultModel: row.default_model,
+    authHeader: row.auth_header,
+    authPrefix: row.auth_prefix,
+    providerApiKey: row.provider_api_key ?? "",
+    isActive: row.is_active,
+    notes: row.notes ?? "",
+    createdAt: row.created_at,
+  }));
+
+  const apiKeys: ApiKeyRecord[] = (rawKeys ?? []).map((row) => ({
+    id: row.id,
+    label: row.label,
+    accessKey: row.access_key,
+    providerApiKey: row.provider_api_key ?? "",
+    miniAppId: row.mini_app_id ?? null,
+    isActive: row.is_active,
+    usageCount: row.usage_count ?? 0,
+    usageLimit: row.usage_limit ?? null,
+    lastUsedAt: row.last_used_at ?? null,
+    expiresAt: row.expires_at ?? null,
+    createdAt: row.created_at,
+  }));
 
   return (
     <AdminView
@@ -72,6 +120,8 @@ export default async function AdminPage() {
       currentUserEmail={session.email}
       apps={apps}
       profiles={(profiles ?? []) as UserProfile[]}
+      endpoints={endpoints}
+      apiKeys={apiKeys}
     />
   );
 }

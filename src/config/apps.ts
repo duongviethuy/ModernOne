@@ -8,7 +8,10 @@ export type MiniAppIconName =
   | "layers"
   | "bar-chart"
   | "terminal"
-  | "box";
+  | "box"
+  | "camera"
+  | "sparkles"
+  | "image";
 
 export interface MiniAppConfig {
   id: string;
@@ -23,6 +26,8 @@ export interface MiniAppConfig {
   version: string;
   tags: string[];
   sortOrder?: number;
+  endpointId?: string | null;
+  modelOverride?: string | null;
 }
 
 interface MiniAppRow {
@@ -38,9 +43,28 @@ interface MiniAppRow {
   version: string;
   tags: string[] | null;
   sort_order: number;
+  endpoint_id: string | null;
+  model_override: string | null;
 }
 
 export const FALLBACK_MINI_APPS: MiniAppConfig[] = [
+  {
+    id: "id-photo",
+    slug: "id-photo",
+    name: "Ảnh Thẻ AI",
+    shortDescription:
+      "Tạo ảnh thẻ đẹp tự nhiên chuẩn studio: đổi nền, trang phục, làm đẹp và căn tỷ lệ chuẩn.",
+    category: "Tools",
+    icon: "camera",
+    href: "/apps/id-photo",
+    status: "active",
+    enabled: true,
+    version: "1.0.0",
+    tags: ["AI", "Studio", "Image"],
+    sortOrder: 0,
+    endpointId: null,
+    modelOverride: null,
+  },
   {
     id: "notes",
     slug: "notes",
@@ -102,6 +126,8 @@ function mapRow(row: MiniAppRow): MiniAppConfig {
     version: row.version,
     tags: row.tags ?? [],
     sortOrder: row.sort_order,
+    endpointId: row.endpoint_id ?? null,
+    modelOverride: row.model_override ?? null,
   };
 }
 
@@ -111,7 +137,7 @@ export async function getAllAppsFromDB(): Promise<MiniAppConfig[]> {
     const { data, error } = await supabase
       .from("mini_apps")
       .select(
-        "id, slug, name, short_description, category, icon, href, status, enabled, version, tags, sort_order"
+        "id, slug, name, short_description, category, icon, href, status, enabled, version, tags, sort_order, endpoint_id, model_override"
       )
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true });
