@@ -59,7 +59,7 @@
 ### `src/proxy.ts`
 | Hàm | Loại | Chức năng |
 | :--- | :--- | :--- |
-| `proxy(request)` | Next.js 16 Proxy | Entrypoint Proxy: định tuyến subdomain `app.*` (`/` → `/portal`, `/<slug>` → `/apps/<slug>`, redirect `/apps/*` và `/admin`, `/login`) rồi ủy quyền xử lý session cho `updateSession(request, rewriteUrl)`. |
+| `proxy(request)` | Next.js 16 Proxy | Entrypoint Proxy: định tuyến subdomain `app.*` (`/` → `/portal`, `/<slug>` → `/apps/<slug>`, cho phép `/login`), chuyển `/apps/*` trên root domain sang `app.*` rồi ủy quyền session cho `updateSession()`. |
 
 ---
 

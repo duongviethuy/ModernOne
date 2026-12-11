@@ -38,6 +38,9 @@
 
 ## 3. Nhật ký Thay đổi (Changelog)
 
+### 2026-12-11 — Đợt 8: Tạm gỡ bỏ `apps/pptmass/`
+- Gỡ bỏ hoàn toàn thư mục `apps/pptmass/`, xóa script `dev:pptmass` / `build:pptmass`, xóa bản ghi `pptmass` trong `public.mini_apps` và dọn sạch cấu hình `tsconfig.json`, `eslint.config.mjs`, `src/proxy.ts`.
+
 ### 2026-12-11 — Đợt 7: Tách Landing Page, Sidebar Admin, Cấp API Key theo Tài khoản & Phân loại Miễn phí/Đăng nhập
 - Xử lý triệt để 2 Next.js 16 prerender issues bằng cách tắt `cacheComponents` / `partialPrefetching` trong `next.config.ts`.
 - Tách `modern.io.vn/` thành Landing Page độc lập (`src/app/page.tsx`); toàn bộ `/apps/*` trên root domain tự động chuyển hướng sang subdomain `app.modern.io.vn/<slug>`.

@@ -181,17 +181,20 @@ export function PortalView({
               className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4"
             >
               {filteredApps.map((app) => {
-                const targetHref = isSubdomain
-                  ? toSubdomainAppPath(app.href)
-                  : app.href;
+                const isExternal =
+                  app.href.startsWith("http://") ||
+                  app.href.startsWith("https://");
+                const targetHref = isExternal
+                  ? app.href
+                  : isSubdomain
+                    ? toSubdomainAppPath(app.href)
+                    : app.href;
                 const needsLogin = app.accessMode === "auth_required";
+                const cardClassName =
+                  "group relative flex aspect-square flex-col justify-between overflow-hidden rounded-2xl border border-border bg-surface-elevated p-4 transition-all duration-200 hover:-translate-y-1 hover:border-foreground sm:p-6";
 
-                return (
-                  <Link
-                    key={app.id}
-                    href={targetHref}
-                    className="group relative flex aspect-square flex-col justify-between overflow-hidden rounded-2xl border border-border bg-surface-elevated p-4 transition-all duration-200 hover:-translate-y-1 hover:border-foreground sm:p-6"
-                  >
+                const cardInner = (
+                  <>
                     {/* Top Row: Icon + Access Badge */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors duration-200 group-hover:border-foreground group-hover:bg-foreground group-hover:text-background sm:h-14 sm:w-14">
@@ -234,6 +237,16 @@ export function PortalView({
                         {app.shortDescription}
                       </p>
                     </div>
+                  </>
+                );
+
+                return isExternal ? (
+                  <a key={app.id} href={targetHref} className={cardClassName}>
+                    {cardInner}
+                  </a>
+                ) : (
+                  <Link key={app.id} href={targetHref} className={cardClassName}>
+                    {cardInner}
                   </Link>
                 );
               })}
