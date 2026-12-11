@@ -1,13 +1,25 @@
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import { getVisibleAppsFromDB } from "@/config/apps";
 import { AppShell } from "@/components/shell/AppShell";
+import { isAppSubdomainHost } from "@/lib/subdomain";
+import { PortalAppChrome } from "@/modules/portal/PortalAppChrome";
 import { getSessionContext } from "@/modules/auth/session";
 
 async function ShellContainer({ children }: { children: React.ReactNode }) {
-  const [visibleApps, session] = await Promise.all([
+  const [visibleApps, headerList] = await Promise.all([
     getVisibleAppsFromDB(),
-    getSessionContext(),
+    headers(),
   ]);
+
+  const host =
+    headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "";
+
+  if (isAppSubdomainHost(host)) {
+    return <PortalAppChrome apps={visibleApps}>{children}</PortalAppChrome>;
+  }
+
+  const session = await getSessionContext();
 
   return (
     <AppShell

@@ -8,7 +8,7 @@
 
 - **Framework:** Next.js 16 (App Router + `src/proxy.ts`) + TypeScript + Tailwind CSS v4
 - **Theme:** Đen trắng hiện đại (Light & Dark Monochrome)
-- **Triển khai:** GitHub (`duongviethuy/ModernOne`) → Vercel (`https://modern.io.vn`)
+- **Triển khai:** GitHub (`duongviethuy/ModernOne`) → Vercel (`https://modern.io.vn` & `https://app.modern.io.vn`)
 - **Backend / Database:** Supabase Cloud (`ModernOne` · `ap-northeast-1` · Postgres 17)
   - Bảng `public.profiles`: lưu thông tin tài khoản và phân quyền (`admin` | `member`), tự động tạo qua trigger `private.handle_new_user()` (tài khoản đăng ký đầu tiên tự nhận quyền `admin`).
   - Bảng `public.mini_apps`: lưu cấu hình toàn bộ mini-apps (tên, slug, route, icon, trạng thái, bật/tắt, thứ tự).
@@ -20,7 +20,8 @@
 
 | Module | Thư mục mã nguồn | Route | Trạng thái | Mô tả chức năng |
 | :--- | :--- | :--- | :--- | :--- |
-| **Supabase Core & Proxy** | `src/lib/supabase/`, `src/proxy.ts` | Core | `active` | Khởi tạo Supabase Browser/Server SSR client (`@supabase/ssr`), làm mới session cookie và chặn truy cập `/admin` khi chưa đăng nhập. |
+| **Supabase Core & Proxy** | `src/lib/supabase/`, `src/lib/subdomain.ts`, `src/proxy.ts` | Core | `active` | Khởi tạo Supabase Browser/Server SSR client (`@supabase/ssr`), làm mới session cookie, chặn truy cập `/admin` khi chưa đăng nhập và định tuyến subdomain `app.modern.io.vn` (`/` → `/portal`, `/<slug>` → `/apps/<slug>`). |
+| **Public App Portal** | `src/modules/portal/`, `src/app/portal/` | `app.modern.io.vn/` (`/portal`) | `active` | Cổng ứng dụng công khai dạng lưới ô vuông (`aspect-square`) cho subdomain `app.*` kèm tìm kiếm, lọc theo danh mục và thanh điều hướng công khai `PortalAppChrome` khi mở mini-app. |
 | **Auth Module** | `src/modules/auth/`, `src/app/login/` | `/login` | `active` | Đăng nhập / Đăng ký tài khoản qua Supabase Auth (Email + Password), Server Actions (`signInAction`, `signUpAction`, `signOutAction`) và đọc `getSessionContext()`. |
 | **Admin Console** | `src/modules/admin/`, `src/app/(shell)/admin/` | `/admin` | `active` | Trang quản trị yêu cầu quyền `admin`. Hỗ trợ thêm / sửa / xóa / bật-ẩn tức thì `mini_apps` trên Supabase và phân quyền `admin` / `member` cho `profiles`. |
 | **Core Shell & Theme** | `src/components/shell/` | Toàn cục (`(shell)`) | `active` | Khung ứng dụng chung: Sidebar, Drawer mobile, Header breadcrumb, nút Admin/Đăng nhập, Logo, chuyển đổi Light/Dark monochrome. |
@@ -33,6 +34,12 @@
 ---
 
 ## 3. Nhật ký Thay đổi (Changelog)
+
+### 2026-12-11 — Đợt 5: Cổng Ứng dụng Công khai trên Subdomain `app.modern.io.vn`
+- Thêm helper nhận diện & chuẩn hóa subdomain trong `src/lib/subdomain.ts`.
+- Nâng cấp `src/proxy.ts` và `src/lib/supabase/proxy.ts` để tự động định tuyến subdomain `app.*` (`app.modern.io.vn` / `app.localhost:3000`): `/` → `/portal`, `/<slug>` → `/apps/<slug>`, tự redirect `/apps/<slug>` → `/<slug>` và chuyển `/admin`, `/login` về root domain.
+- Xây dựng module mới **Public App Portal** (`src/modules/portal/PortalView.tsx`, `src/modules/portal/PortalAppChrome.tsx`, `src/app/portal/page.tsx`) với giao diện lưới ô vuông (`aspect-square`), tìm kiếm và lọc danh mục theo phong cách đen trắng hiện đại.
+- Cập nhật `src/app/(shell)/layout.tsx` để khi truy cập mini-app từ subdomain `app.*` sẽ dùng thanh điều hướng công khai `PortalAppChrome` thay cho sidebar Admin.
 
 ### 2026-12-11 — Đợt 4: Gom Tài liệu vào `memory-bank/`
 - Di chuyển `MODULES.md` và `FUNCTIONS.md` vào thư mục `memory-bank/` (`memory-bank/MODULES.md`, `memory-bank/FUNCTIONS.md`).

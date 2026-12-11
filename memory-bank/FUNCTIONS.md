@@ -34,15 +34,23 @@
 | :--- | :--- | :--- |
 | `createClient()` | Async Server helper | Tạo Supabase SSR client cho Server Components / Server Actions gắn với `cookies()` của Next.js. |
 
+### `src/lib/subdomain.ts`
+| Hàm | Loại | Chức năng |
+| :--- | :--- | :--- |
+| `normalizeHost(host)` | Pure helper | Chuẩn hóa header `Host` về dạng chữ thường và loại bỏ cổng (`:3000`). |
+| `isAppSubdomainHost(host)` | Pure helper | Kiểm tra request có đang đi vào subdomain `app.*` (`app.modern.io.vn`, `app.localhost:3000`) hay không. |
+| `toSubdomainAppPath(href)` | Pure helper | Chuyển route nội bộ `/apps/<slug>` sang đường dẫn gọn `/<slug>` trên subdomain `app.*`. |
+| `stripAppSubdomainFromHost(host)` | Pure helper | Loại bỏ tiền tố `app.` khỏi `Host` (giữ nguyên port nếu có) để chuyển hướng `/admin` và `/login` về root domain. |
+
 ### `src/lib/supabase/proxy.ts`
 | Hàm | Loại | Chức năng |
 | :--- | :--- | :--- |
-| `updateSession(request)` | Async Proxy helper | Làm mới Supabase auth cookie trên mỗi request; tự động chuyển hướng `/admin` → `/login` nếu chưa đăng nhập, và `/login` → `/admin` nếu đã đăng nhập. |
+| `updateSession(request, rewriteUrl?)` | Async Proxy helper | Làm mới Supabase auth cookie trên mỗi request (hỗ trợ cả `NextResponse.rewrite(rewriteUrl)` cho subdomain); tự động chuyển hướng `/admin` → `/login` nếu chưa đăng nhập, và `/login` → `/admin` nếu đã đăng nhập trên root domain. |
 
 ### `src/proxy.ts`
 | Hàm | Loại | Chức năng |
 | :--- | :--- | :--- |
-| `proxy(request)` | Next.js 16 Proxy | Entrypoint Proxy (thay thế `middleware.ts`), ủy quyền xử lý session cho `updateSession(request)`. |
+| `proxy(request)` | Next.js 16 Proxy | Entrypoint Proxy: định tuyến subdomain `app.*` (`/` → `/portal`, `/<slug>` → `/apps/<slug>`, redirect `/apps/*` và `/admin`, `/login`) rồi ủy quyền xử lý session cho `updateSession(request, rewriteUrl)`. |
 
 ---
 
@@ -88,6 +96,12 @@
 ---
 
 ## 5. Starter Mini-Apps & Core Shell Components
+
+### `src/modules/portal/`
+| Hàm | File | Chức năng |
+| :--- | :--- | :--- |
+| `PortalView({ apps, isSubdomain })` | `src/modules/portal/PortalView.tsx` | Giao diện cổng ứng dụng công khai dạng lưới ô vuông (`aspect-square`), hỗ trợ tìm kiếm và lọc theo danh mục cho subdomain `app.*`. |
+| `PortalAppChrome({ apps, children })` | `src/modules/portal/PortalAppChrome.tsx` | Khung điều hướng công khai tối giản (nút quay về danh sách ứng dụng, tên mini-app hiện tại, nút chuyển theme) khi mở mini-app trên subdomain `app.*`. |
 
 ### `src/modules/notes/NotesView.tsx`
 | Hàm | Loại | Chức năng |
