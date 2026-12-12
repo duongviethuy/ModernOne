@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   Globe,
+  KeyRound,
   Layers,
   Lock,
   LogOut,
@@ -23,14 +24,18 @@ import {
 import type { MiniAppConfig } from "@/config/apps";
 import {
   formatEndpointDisplayUrl,
-  type ApiEndpointConfig,
+  type AiKeyVaultItem,
+  type AiModelConfig,
+  type AiProviderConfig,
+  type UserProviderKeyAssignment,
 } from "@/lib/ai-types";
 import { AppIcon } from "@/components/shell/AppIcon";
 import { BrandLogo } from "@/components/shell/BrandLogo";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { signOutAction } from "@/modules/auth/actions";
 import type { UserProfile } from "@/modules/auth/session";
-import { EndpointsPanel } from "./EndpointsPanel";
+import { ProvidersModelsPanel } from "./ProvidersModelsPanel";
+import { KeyVaultPanel } from "./KeyVaultPanel";
 import { UsersPanel } from "./UsersPanel";
 import {
   createMiniAppAction,
@@ -40,7 +45,7 @@ import {
   type AdminActionResult,
 } from "./actions";
 
-export type AdminSection = "apps" | "endpoints" | "users";
+export type AdminSection = "apps" | "providers" | "keys" | "users";
 
 interface AdminViewProps {
   currentUserId: string;
@@ -49,7 +54,10 @@ interface AdminViewProps {
   initialSection?: AdminSection;
   apps: MiniAppConfig[];
   profiles: UserProfile[];
-  endpoints: ApiEndpointConfig[];
+  providers: AiProviderConfig[];
+  models: AiModelConfig[];
+  keys: AiKeyVaultItem[];
+  assignments: UserProviderKeyAssignment[];
 }
 
 const initialResult: AdminActionResult = {};
@@ -61,7 +69,10 @@ export function AdminView({
   initialSection = "apps",
   apps,
   profiles,
-  endpoints,
+  providers,
+  models,
+  keys,
+  assignments,
 }: AdminViewProps) {
   const [section, setSection] = useState<AdminSection>(initialSection);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -73,9 +84,7 @@ export function AdminView({
   const [createState, createFormAction, createPending] = useActionState(
     async (prev: AdminActionResult, formData: FormData) => {
       const res = await createMiniAppAction(prev, formData);
-      if (res.success) {
-        setShowCreateForm(false);
-      }
+      if (res.success) setShowCreateForm(false);
       return res;
     },
     initialResult
@@ -84,9 +93,7 @@ export function AdminView({
   const [updateState, updateFormAction, updatePending] = useActionState(
     async (prev: AdminActionResult, formData: FormData) => {
       const res = await updateMiniAppAction(prev, formData);
-      if (res.success) {
-        setEditingApp(null);
-      }
+      if (res.success) setEditingApp(null);
       return res;
     },
     initialResult
@@ -95,11 +102,11 @@ export function AdminView({
   const activeAppsCount = apps.filter(
     (app) => app.enabled && app.status !== "hidden"
   ).length;
-  const activeEndpointsCount = endpoints.filter((e) => e.isActive).length;
-  const accountsWithKeysCount = profiles.filter(
-    (p) => Boolean(p.image_api_key || p.chat_api_key)
-  ).length;
-  const endpointMap = new Map(endpoints.map((ep) => [ep.id, ep]));
+  const activeProvidersCount = providers.filter((p) => p.isActive).length;
+  const activeKeysCount = keys.filter((k) => k.isActive).length;
+
+  const providerMap = new Map(providers.map((p) => [p.id, p]));
+  const modelMap = new Map(models.map((m) => [m.id, m]));
 
   const handleToggle = (app: MiniAppConfig) => {
     const nextEnabled = !(app.enabled && app.status !== "hidden");
@@ -110,9 +117,7 @@ export function AdminView({
   };
 
   const handleDelete = (app: MiniAppConfig) => {
-    if (!window.confirm(`Xóa mini-app "${app.name}" khỏi Supabase?`)) {
-      return;
-    }
+    if (!window.confirm(`Xóa mini-app "${app.name}" khỏi Supabase?`)) return;
     startTransition(async () => {
       const res = await deleteMiniAppAction(app.id);
       setFeedback(res);
@@ -137,14 +142,20 @@ export function AdminView({
       icon: <Layers className="h-4 w-4" />,
     },
     {
-      id: "endpoints",
-      label: "API Endpoints",
-      count: endpoints.length,
+      id: "providers",
+      label: "Nhà cung cấp & Models",
+      count: models.length,
       icon: <Server className="h-4 w-4" />,
     },
     {
+      id: "keys",
+      label: "Kho API Keys",
+      count: keys.length,
+      icon: <KeyRound className="h-4 w-4" />,
+    },
+    {
       id: "users",
-      label: "Tài khoản & API Key",
+      label: "Tài khoản & Cấp API",
       count: profiles.length,
       icon: <Users className="h-4 w-4" />,
     },
@@ -155,17 +166,22 @@ export function AdminView({
       apps: {
         title: "Cài đặt Mini-Apps",
         subtitle:
-          "Bật/ẩn mini-app, phân loại Miễn phí / Yêu cầu đăng nhập và gắn API Endpoint riêng.",
+          "Bật/ẩn mini-app, chọn chế độ Miễn phí / Cần đăng nhập và gắn Model AI tương ứng.",
       },
-      endpoints: {
-        title: "Quản lý API Endpoints",
+      providers: {
+        title: "Nhà cung cấp & Danh mục Models",
         subtitle:
-          "Chia rõ endpoint Tạo ảnh và Chat. Đổi nhà cung cấp bất cứ lúc nào mà không cần sửa code.",
+          "Khai báo Base URL một lần cho mỗi Nhà cung cấp, thêm không giới hạn Model Tạo ảnh hoặc Chat bên trong.",
+      },
+      keys: {
+        title: "Kho Lưu trữ API Keys",
+        subtitle:
+          "Lưu trữ tập trung mọi API Key theo từng Nhà cung cấp, kiểm tra kết nối trực tiếp và đặt Key Mặc định.",
       },
       users: {
-        title: "Tài khoản & Cấp API Key",
+        title: "Tài khoản & Cấp Quyền / API",
         subtitle:
-          "Mỗi tài khoản được cấp 1 hoặc 2 API Key (Tạo ảnh / Chat) để sử dụng các ứng dụng yêu cầu đăng nhập.",
+          "Tách biệt hoàn toàn với Kho Key: bật/tắt quyền AI, đặt hạn mức lượt dùng hoặc gán Key riêng từ Kho cho từng tài khoản.",
       },
     };
 
@@ -173,7 +189,7 @@ export function AdminView({
     <div className="flex flex-col gap-6">
       <div>
         <p className="mb-2 px-3 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-muted">
-          Quản trị hệ thống
+          Quản trị AI Gateway
         </p>
         <nav className="flex flex-col gap-1">
           {navItems.map((item) => {
@@ -243,15 +259,24 @@ export function AdminView({
     </div>
   );
 
-  const renderEndpointOptions = () => (
+  const renderModelOptions = () => (
     <>
-      <option value="">-- Không dùng API Endpoint --</option>
-      {endpoints.map((ep) => (
-        <option key={ep.id} value={ep.id}>
-          [{ep.endpointType === "chat" ? "Chat" : "Tạo ảnh"}] {ep.name} —{" "}
-          {formatEndpointDisplayUrl(ep)} ({ep.defaultModel})
-        </option>
-      ))}
+      <option value="">-- Không dùng Model AI (App tự xử lý / Local) --</option>
+      {models.map((m) => {
+        const prov = providerMap.get(m.providerId);
+        const fullUrl = prov
+          ? formatEndpointDisplayUrl({
+              baseUrl: prov.baseUrl,
+              endpointPath: m.endpointPath,
+            })
+          : m.endpointPath;
+        return (
+          <option key={m.id} value={m.id}>
+            [{prov?.name ?? "?"} · {m.capability === "chat" ? "Chat" : "Ảnh"}]{" "}
+            {m.name} — {fullUrl} ({m.modelId})
+          </option>
+        );
+      })}
     </>
   );
 
@@ -264,7 +289,7 @@ export function AdminView({
           {renderSidebarNav()}
         </div>
 
-        <div className="border-t border-border p-4 space-y-2.5">
+        <div className="space-y-2.5 border-t border-border p-4">
           <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface-elevated px-3 py-2">
             <div className="min-w-0">
               <p className="truncate text-xs font-medium text-foreground">
@@ -379,10 +404,10 @@ export function AdminView({
           </div>
 
           {/* Metrics Strip */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <div className="rounded-2xl border border-border bg-surface p-4">
               <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
-                Mini-Apps (Hiện / Tổng)
+                Mini-Apps
               </p>
               <p className="mt-1.5 text-2xl font-semibold text-foreground">
                 {activeAppsCount}{" "}
@@ -393,24 +418,32 @@ export function AdminView({
             </div>
             <div className="rounded-2xl border border-border bg-surface p-4">
               <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
-                API Endpoints Đang Bật
+                Nhà cung cấp · Models
               </p>
               <p className="mt-1.5 text-2xl font-semibold text-foreground">
-                {activeEndpointsCount}{" "}
+                {activeProvidersCount}{" "}
                 <span className="font-mono text-xs font-normal text-muted">
-                  / {endpoints.length}
+                  · {models.length} model
                 </span>
               </p>
             </div>
             <div className="rounded-2xl border border-border bg-surface p-4">
               <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
-                Tài khoản đã cấp Key
+                Kho API Keys
               </p>
               <p className="mt-1.5 text-2xl font-semibold text-foreground">
-                {accountsWithKeysCount}{" "}
+                {activeKeysCount}{" "}
                 <span className="font-mono text-xs font-normal text-muted">
-                  / {profiles.length}
+                  / {keys.length} key
                 </span>
+              </p>
+            </div>
+            <div className="rounded-2xl border border-border bg-surface p-4">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                Tài khoản
+              </p>
+              <p className="mt-1.5 text-2xl font-semibold text-foreground">
+                {profiles.length}
               </p>
             </div>
           </div>
@@ -439,28 +472,18 @@ export function AdminView({
             </div>
           )}
 
-          {/* Section Content */}
+          {/* 1. Mini-Apps Section */}
           {section === "apps" && (
             <div className="flex flex-col gap-5">
-              {/* Create Mini-App Form */}
               {showCreateForm && (
                 <form
                   action={createFormAction}
                   className="rounded-2xl border border-foreground/30 bg-surface-elevated p-6"
                 >
                   <div className="mb-5 flex items-center justify-between border-b border-border pb-4">
-                    <div>
-                      <h2 className="text-base font-semibold text-foreground">
-                        Tạo Mini-App mới
-                      </h2>
-                      <p className="text-xs text-muted">
-                        Lưu trực tiếp vào bảng{" "}
-                        <code className="font-mono text-foreground">
-                          public.mini_apps
-                        </code>
-                        .
-                      </p>
-                    </div>
+                    <h2 className="text-base font-semibold text-foreground">
+                      Tạo Mini-App mới
+                    </h2>
                     <button
                       type="button"
                       onClick={() => setShowCreateForm(false)}
@@ -478,7 +501,7 @@ export function AdminView({
                       <input
                         name="name"
                         required
-                        placeholder="VD: Ảnh Thẻ AI"
+                        placeholder="VD: Trợ lý Chat AI"
                         className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-foreground focus:outline-none"
                       />
                     </div>
@@ -490,7 +513,7 @@ export function AdminView({
                       <input
                         name="slug"
                         required
-                        placeholder="vd: id-photo"
+                        placeholder="vd: ai-chat"
                         className="h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-sm text-foreground focus:border-foreground focus:outline-none"
                       />
                     </div>
@@ -564,24 +587,24 @@ export function AdminView({
 
                     <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
                       <label className="block font-mono text-[11px] uppercase tracking-wider text-muted">
-                        Gắn API Endpoint (hiển thị loại + địa chỉ endpoint)
+                        Gắn Model AI (tự động lấy Key đúng Nhà cung cấp từ Kho Key)
                       </label>
                       <select
-                        name="endpointId"
+                        name="aiModelId"
                         defaultValue=""
                         className="h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-xs text-foreground focus:border-foreground focus:outline-none"
                       >
-                        {renderEndpointOptions()}
+                        {renderModelOptions()}
                       </select>
                     </div>
 
                     <div className="space-y-1.5">
                       <label className="block font-mono text-[11px] uppercase tracking-wider text-muted">
-                        Model Override
+                        Ghi đè mã Model (tùy chọn)
                       </label>
                       <input
                         name="modelOverride"
-                        placeholder="Để trống = theo Endpoint"
+                        placeholder="Để trống = theo Model đã chọn"
                         className="h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-sm text-foreground focus:border-foreground focus:outline-none"
                       />
                     </div>
@@ -640,7 +663,6 @@ export function AdminView({
                 </form>
               )}
 
-              {/* Edit Mini-App Form */}
               {editingApp && (
                 <form
                   key={editingApp.id}
@@ -774,25 +796,25 @@ export function AdminView({
 
                     <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
                       <label className="block font-mono text-[11px] uppercase tracking-wider text-muted">
-                        Gắn API Endpoint (hiển thị loại + địa chỉ endpoint)
+                        Gắn Model AI (tự động lấy Key đúng Nhà cung cấp từ Kho Key)
                       </label>
                       <select
-                        name="endpointId"
-                        defaultValue={editingApp.endpointId ?? ""}
+                        name="aiModelId"
+                        defaultValue={editingApp.aiModelId ?? ""}
                         className="h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-xs text-foreground focus:border-foreground focus:outline-none"
                       >
-                        {renderEndpointOptions()}
+                        {renderModelOptions()}
                       </select>
                     </div>
 
                     <div className="space-y-1.5">
                       <label className="block font-mono text-[11px] uppercase tracking-wider text-muted">
-                        Model Override
+                        Ghi đè mã Model
                       </label>
                       <input
                         name="modelOverride"
                         defaultValue={editingApp.modelOverride ?? ""}
-                        placeholder="Để trống = theo Endpoint"
+                        placeholder="Để trống = theo Model đã chọn"
                         className="h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-sm text-foreground focus:border-foreground focus:outline-none"
                       />
                     </div>
@@ -838,9 +860,13 @@ export function AdminView({
                   ) : (
                     apps.map((app) => {
                       const isVisible = app.enabled && app.status !== "hidden";
-                      const ep = app.endpointId
-                        ? endpointMap.get(app.endpointId)
+                      const model = app.aiModelId
+                        ? modelMap.get(app.aiModelId)
                         : null;
+                      const prov = model
+                        ? providerMap.get(model.providerId)
+                        : null;
+
                       return (
                         <div
                           key={app.id}
@@ -877,22 +903,23 @@ export function AdminView({
                                 {app.shortDescription || "Chưa có mô tả."}
                               </p>
 
-                              {ep && (
+                              {model && prov && (
                                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5 font-mono text-[11px]">
-                                  <span className="rounded border border-foreground/30 bg-surface px-1.5 py-0.5 text-[10px] uppercase text-foreground">
-                                    {ep.endpointType === "chat"
-                                      ? "Chat"
-                                      : "Tạo ảnh"}
+                                  <span className="rounded border border-foreground/30 bg-surface px-1.5 py-0.5 text-[10px] font-medium text-foreground">
+                                    {prov.name}
                                   </span>
-                                  <span className="font-medium text-foreground">
-                                    {ep.name}
+                                  <span className="text-foreground">
+                                    {model.name}
                                   </span>
                                   <span className="text-muted">·</span>
                                   <span className="truncate text-muted">
-                                    {formatEndpointDisplayUrl(ep)}
+                                    {formatEndpointDisplayUrl({
+                                      baseUrl: prov.baseUrl,
+                                      endpointPath: model.endpointPath,
+                                    })}
                                   </span>
                                   <span className="rounded border border-border bg-surface px-1.5 py-0.5 text-[10px] text-muted">
-                                    {app.modelOverride || ep.defaultModel}
+                                    {app.modelOverride || model.modelId}
                                   </span>
                                 </div>
                               )}
@@ -954,13 +981,31 @@ export function AdminView({
             </div>
           )}
 
-          {section === "endpoints" && (
-            <EndpointsPanel endpoints={endpoints} onFeedback={setFeedback} />
+          {/* 2. Providers & Models Section */}
+          {section === "providers" && (
+            <ProvidersModelsPanel
+              providers={providers}
+              models={models}
+              onFeedback={setFeedback}
+            />
           )}
 
+          {/* 3. Dedicated API Key Vault Section */}
+          {section === "keys" && (
+            <KeyVaultPanel
+              keys={keys}
+              providers={providers}
+              onFeedback={setFeedback}
+            />
+          )}
+
+          {/* 4. User Access, Quota & Key Assignment Section */}
           {section === "users" && (
             <UsersPanel
               profiles={profiles}
+              providers={providers}
+              keys={keys}
+              assignments={assignments}
               currentUserId={currentUserId}
               onFeedback={setFeedback}
             />

@@ -10,10 +10,13 @@ import { signOutAction } from "@/modules/auth/actions";
 import { getSessionContext, type UserProfile } from "@/modules/auth/session";
 import { AdminView, type AdminSection } from "@/modules/admin/AdminView";
 import type {
-  ApiEndpointConfig,
+  AiCapability,
+  AiKeyVaultItem,
+  AiModelConfig,
+  AiProviderConfig,
   ApiEndpointProtocol,
-  ApiEndpointType,
-} from "@/lib/ai-provider";
+  UserProviderKeyAssignment,
+} from "@/lib/ai-types";
 
 export const metadata: Metadata = {
   title: "Quản trị | Modern One",
@@ -72,24 +75,48 @@ export default async function AdminPage({
   }
 
   const supabase = await createClient();
-  const [params, headerList, apps, { data: profiles }, { data: rawEndpoints }] =
-    await Promise.all([
-      searchParams,
-      headers(),
-      getAllAppsFromDB(),
-      supabase
-        .from("profiles")
-        .select(
-          "id, email, full_name, role, image_api_key, chat_api_key, created_at, updated_at"
-        )
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("api_endpoints")
-        .select(
-          "id, name, endpoint_type, provider, base_url, endpoint_path, protocol, default_model, auth_header, auth_prefix, provider_api_key, is_active, notes, created_at"
-        )
-        .order("created_at", { ascending: true }),
-    ]);
+  const [
+    params,
+    headerList,
+    apps,
+    { data: profiles },
+    { data: rawProviders },
+    { data: rawModels },
+    { data: rawKeys },
+    { data: rawAssignments },
+  ] = await Promise.all([
+    searchParams,
+    headers(),
+    getAllAppsFromDB(),
+    supabase
+      .from("profiles")
+      .select(
+        "id, email, full_name, role, ai_enabled, ai_quota_limit, ai_quota_used, created_at, updated_at"
+      )
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("ai_providers")
+      .select(
+        "id, slug, name, base_url, auth_header, auth_prefix, is_active, notes, created_at"
+      )
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("ai_models")
+      .select(
+        "id, provider_id, name, capability, endpoint_path, protocol, model_id, is_active, notes, created_at"
+      )
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("ai_keys")
+      .select(
+        "id, provider_id, label, api_key, is_default, is_active, usage_count, last_used_at, notes, created_at"
+      )
+      .order("is_default", { ascending: false })
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("user_provider_keys")
+      .select("id, user_id, provider_id, ai_key_id"),
+  ]);
 
   const host =
     headerList.get("x-forwarded-host") ??
@@ -100,27 +127,64 @@ export default async function AdminPage({
     (host.includes("localhost") ? "http" : "https");
   const appPortalUrl = `${proto}://${buildAppSubdomainHost(host)}`;
 
-  const endpoints: ApiEndpointConfig[] = (rawEndpoints ?? []).map((row) => ({
+  const providers: AiProviderConfig[] = (rawProviders ?? []).map((row) => ({
     id: row.id,
+    slug: row.slug,
     name: row.name,
-    endpointType: (row.endpoint_type === "chat" ? "chat" : "image") as ApiEndpointType,
-    provider: row.provider,
     baseUrl: row.base_url,
-    endpointPath: row.endpoint_path,
-    protocol: row.protocol as ApiEndpointProtocol,
-    defaultModel: row.default_model,
     authHeader: row.auth_header,
     authPrefix: row.auth_prefix,
-    providerApiKey: row.provider_api_key ?? "",
     isActive: row.is_active,
     notes: row.notes ?? "",
     createdAt: row.created_at,
   }));
 
-  const initialSection: AdminSection =
-    params.section === "endpoints" || params.section === "users"
-      ? params.section
-      : "apps";
+  const models: AiModelConfig[] = (rawModels ?? []).map((row) => ({
+    id: row.id,
+    providerId: row.provider_id,
+    name: row.name,
+    capability: (row.capability === "chat" ? "chat" : "image") as AiCapability,
+    endpointPath: row.endpoint_path,
+    protocol: row.protocol as ApiEndpointProtocol,
+    modelId: row.model_id,
+    isActive: row.is_active,
+    notes: row.notes ?? "",
+    createdAt: row.created_at,
+  }));
+
+  const keys: AiKeyVaultItem[] = (rawKeys ?? []).map((row) => ({
+    id: row.id,
+    providerId: row.provider_id,
+    label: row.label,
+    apiKey: row.api_key,
+    isDefault: row.is_default,
+    isActive: row.is_active,
+    usageCount: row.usage_count ?? 0,
+    lastUsedAt: row.last_used_at ?? null,
+    notes: row.notes ?? "",
+    createdAt: row.created_at,
+  }));
+
+  const assignments: UserProviderKeyAssignment[] = (rawAssignments ?? []).map(
+    (row) => ({
+      id: row.id,
+      userId: row.user_id,
+      providerId: row.provider_id,
+      aiKeyId: row.ai_key_id,
+    })
+  );
+
+  const validSections = new Set<AdminSection>([
+    "apps",
+    "providers",
+    "keys",
+    "users",
+  ]);
+  const initialSection: AdminSection = validSections.has(
+    params.section as AdminSection
+  )
+    ? (params.section as AdminSection)
+    : "apps";
 
   return (
     <AdminView
@@ -130,7 +194,10 @@ export default async function AdminPage({
       initialSection={initialSection}
       apps={apps}
       profiles={(profiles ?? []) as UserProfile[]}
-      endpoints={endpoints}
+      providers={providers}
+      models={models}
+      keys={keys}
+      assignments={assignments}
     />
   );
 }

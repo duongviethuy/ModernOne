@@ -4,23 +4,51 @@ export type ApiEndpointProtocol =
   | "openai-chat"
   | "gemini-native";
 
-export type ApiEndpointType = "image" | "chat";
+export type AiCapability = "image" | "chat";
 
-export interface ApiEndpointConfig {
+export interface AiProviderConfig {
   id: string;
+  slug: string;
   name: string;
-  endpointType: ApiEndpointType;
-  provider: string;
   baseUrl: string;
-  endpointPath: string;
-  protocol: ApiEndpointProtocol;
-  defaultModel: string;
   authHeader: string;
   authPrefix: string;
-  providerApiKey: string;
   isActive: boolean;
   notes: string;
   createdAt?: string;
+}
+
+export interface AiModelConfig {
+  id: string;
+  providerId: string;
+  name: string;
+  capability: AiCapability;
+  endpointPath: string;
+  protocol: ApiEndpointProtocol;
+  modelId: string;
+  isActive: boolean;
+  notes: string;
+  createdAt?: string;
+}
+
+export interface AiKeyVaultItem {
+  id: string;
+  providerId: string;
+  label: string;
+  apiKey: string;
+  isDefault: boolean;
+  isActive: boolean;
+  usageCount: number;
+  lastUsedAt: string | null;
+  notes: string;
+  createdAt?: string;
+}
+
+export interface UserProviderKeyAssignment {
+  id: string;
+  userId: string;
+  providerId: string;
+  aiKeyId: string;
 }
 
 export function formatEndpointDisplayUrl(ep: {

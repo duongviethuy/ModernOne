@@ -28,7 +28,7 @@ export interface MiniAppConfig {
   version: string;
   tags: string[];
   sortOrder?: number;
-  endpointId?: string | null;
+  aiModelId?: string | null;
   modelOverride?: string | null;
   accessMode: MiniAppAccessMode;
 }
@@ -46,7 +46,7 @@ interface MiniAppRow {
   version: string;
   tags: string[] | null;
   sort_order: number;
-  endpoint_id: string | null;
+  ai_model_id: string | null;
   model_override: string | null;
   access_mode: MiniAppAccessMode | null;
 }
@@ -66,7 +66,7 @@ export const FALLBACK_MINI_APPS: MiniAppConfig[] = [
     version: "1.0.0",
     tags: ["AI", "Studio", "Image"],
     sortOrder: 0,
-    endpointId: null,
+    aiModelId: null,
     modelOverride: null,
     accessMode: "auth_required",
   },
@@ -84,7 +84,7 @@ export const FALLBACK_MINI_APPS: MiniAppConfig[] = [
     version: "1.0.0",
     tags: ["AI", "Image", "PNG"],
     sortOrder: 1,
-    endpointId: null,
+    aiModelId: null,
     modelOverride: null,
     accessMode: "free",
   },
@@ -102,7 +102,7 @@ export const FALLBACK_MINI_APPS: MiniAppConfig[] = [
     version: "1.0.0",
     tags: ["AI", "Image", "Generate"],
     sortOrder: 2,
-    endpointId: null,
+    aiModelId: null,
     modelOverride: null,
     accessMode: "auth_required",
   },
@@ -170,7 +170,7 @@ function mapRow(row: MiniAppRow): MiniAppConfig {
     version: row.version,
     tags: row.tags ?? [],
     sortOrder: row.sort_order,
-    endpointId: row.endpoint_id ?? null,
+    aiModelId: row.ai_model_id ?? null,
     modelOverride: row.model_override ?? null,
     accessMode: row.access_mode === "auth_required" ? "auth_required" : "free",
   };
@@ -182,7 +182,7 @@ export async function getAllAppsFromDB(): Promise<MiniAppConfig[]> {
     const { data, error } = await supabase
       .from("mini_apps")
       .select(
-        "id, slug, name, short_description, category, icon, href, status, enabled, version, tags, sort_order, endpoint_id, model_override, access_mode"
+        "id, slug, name, short_description, category, icon, href, status, enabled, version, tags, sort_order, ai_model_id, model_override, access_mode"
       )
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true });

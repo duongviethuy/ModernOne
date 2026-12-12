@@ -29,14 +29,17 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const exec = await resolveUserAppExecution("id-photo");
+  const exec = await resolveUserAppExecution("id-photo", true);
   if (!exec.allowed) {
     const status =
       exec.errorCode === "AUTH_REQUIRED"
         ? 401
-        : exec.errorCode === "MISSING_API_KEY"
-          ? 403
-          : 503;
+        : exec.errorCode === "QUOTA_EXCEEDED"
+          ? 429
+          : exec.errorCode === "MISSING_API_KEY" ||
+              exec.errorCode === "USER_AI_DISABLED"
+            ? 403
+            : 503;
 
     return NextResponse.json(
       {
@@ -58,7 +61,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       image: result.image,
       model: exec.model,
-      endpoint: exec.endpointName,
+      endpoint: exec.providerName,
     });
   } catch (err) {
     const message =

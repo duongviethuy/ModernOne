@@ -28,17 +28,12 @@ export default async function IdPhotoPage() {
   const proto =
     headerList.get("x-forwarded-proto") ??
     (host.includes("localhost") ? "http" : "https");
-  const adminUsersUrl = `${proto}://${stripAppSubdomainFromHost(host)}/admin?section=users`;
+  const adminUsersUrl = `${proto}://${stripAppSubdomainFromHost(host)}/admin?section=keys`;
 
   return (
     <IdPhotoView
       isReady={exec.allowed}
       setupError={exec.allowed ? null : exec.errorMessage}
-      endpointLabel={
-        exec.endpointName
-          ? `${exec.endpointName}${exec.model ? ` · ${exec.model}` : ""}`
-          : null
-      }
       isAdmin={session?.isAdmin ?? false}
       adminUsersUrl={adminUsersUrl}
     />

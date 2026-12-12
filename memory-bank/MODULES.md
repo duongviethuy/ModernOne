@@ -10,10 +10,13 @@
 - **Theme:** Đen trắng hiện đại (Light & Dark Monochrome)
 - **Triển khai:** GitHub (`duongviethuy/ModernOne`) → Vercel (`https://modern.io.vn` & `https://app.modern.io.vn`)
 - **Backend / Database:** Supabase Cloud (`ModernOne` · `ap-northeast-1` · Postgres 17)
-  - Bảng `public.profiles`: lưu thông tin tài khoản, phân quyền (`admin` | `member`) và API Key riêng theo từng tài khoản (`image_api_key`, `chat_api_key`), tự động tạo qua trigger `private.handle_new_user()`.
-  - Bảng `public.mini_apps`: lưu cấu hình toàn bộ mini-apps (tên, slug, route, icon, trạng thái, bật/tắt, thứ tự, `access_mode: 'free' | 'auth_required'`, `endpoint_id`, `model_override`).
-  - Bảng `public.api_endpoints`: lưu danh sách nhà cung cấp / endpoint AI phân loại rõ `endpoint_type` (`'image' | 'chat'`), Base URL, path, protocol, model mặc định, header auth và key dự phòng.
-  - Bảo mật: Bật RLS trên toàn bộ bảng `public`, hàm kiểm tra `private.is_admin()` và hàm giải quyết thực thi theo phiên đăng nhập `private.resolve_user_app_execution()` đặt trong schema `private`.
+  - Bảng `public.profiles`: lưu thông tin tài khoản, phân quyền (`admin` | `member`), quyền dùng AI (`ai_enabled`) và hạn mức lượt dùng (`ai_quota_limit`, `ai_quota_used`) — **tuyệt đối không lưu raw API key trên `profiles`**.
+  - Bảng `public.ai_providers`: lưu cấu hình kết nối từng Nhà cung cấp AI (`slug`, `name`, `base_url`, `auth_header`, `auth_prefix`) khai báo 1 lần duy nhất.
+  - Bảng `public.ai_models`: lưu danh sách Model & Endpoint Path (`capability: 'image' | 'chat'`, `protocol`, `endpoint_path`, `model_id`) thuộc từng `ai_providers`.
+  - Bảng `public.ai_keys`: **Kho Lưu trữ API Keys** tách biệt hoàn toàn (`provider_id`, `label`, `api_key`, `is_default`, `usage_count`, `last_used_at`), chỉ Admin truy cập được qua RLS.
+  - Bảng `public.user_provider_keys`: liên kết tùy chọn gán riêng 1 key từ `ai_keys` cho cặp `(user_id, provider_id)` (nếu không gán riêng thì hệ thống tự dùng Key Mặc định của `provider_id`).
+  - Bảng `public.mini_apps`: lưu cấu hình toàn bộ mini-apps (`access_mode: 'free' | 'auth_required'`, `ai_model_id`, `model_override`).
+  - Bảo mật: Bật RLS trên toàn bộ bảng `public`, hàm kiểm tra `private.is_admin()` và hàm phân giải AI Gateway 3 tầng `private.resolve_user_app_execution(p_app_slug, p_consume)` đặt trong schema `private`.
 
 ---
 
@@ -24,8 +27,8 @@
 | **Supabase Core & Proxy** | `src/lib/supabase/`, `src/lib/subdomain.ts`, `src/proxy.ts` | Core | `active` | Khởi tạo Supabase Browser/Server SSR client (`@supabase/ssr`), làm mới session cookie, chặn truy cập `/admin` khi chưa đăng nhập và định tuyến subdomain `app.modern.io.vn` (`/` → `/portal`, `/<slug>` → `/apps/<slug>`). |
 | **Public App Portal** | `src/modules/portal/`, `src/app/portal/` | `app.modern.io.vn/` (`/portal`) | `active` | Cổng ứng dụng dạng lưới ô vuông (`aspect-square`) cho subdomain `app.*`, phân loại **Miễn phí** và **Cần đăng nhập**, kèm thanh đăng nhập/đăng xuất và `PortalAppChrome`. |
 | **Auth Module** | `src/modules/auth/`, `src/app/login/` | `/login` | `active` | Đăng nhập / Đăng ký tài khoản qua Supabase Auth (Email + Password) trên cả root domain và `app.*`, Server Actions (`signInAction`, `signUpAction`, `signOutAction`) và đọc `getSessionContext()`. |
-| **Admin Console** | `src/modules/admin/`, `src/app/admin/` | `modern.io.vn/admin` | `active` | Trang quản trị độc lập với **Sidebar điều hướng** (Cài đặt Mini-Apps, API Endpoints Tạo ảnh/Chat, Tài khoản & cấp 1–2 API Key riêng cho mỗi tài khoản). |
-| **AI Provider Core** | `src/lib/ai-provider.ts` | Core | `active` | Tầng thực thi AI dùng chung hỗ trợ đa giao thức (`openai-images-edit`, `openai-images-gen`, `openai-chat`, `gemini-native`), tự lấy API Key theo phiên đăng nhập và loại endpoint (`image` / `chat`). |
+| **Admin Console** | `src/modules/admin/`, `src/app/admin/` | `modern.io.vn/admin` | `active` | Trang quản trị Sidebar 4 mục tách biệt: **Cài đặt Mini-Apps**, **Nhà cung cấp & Models**, **Kho API Keys** (lưu trữ & test key độc lập), và **Tài khoản & Cấp API** (bật/tắt AI, hạn mức lượt dùng, gán key riêng theo Provider). |
+| **AI Provider Core** | `src/lib/ai-provider.ts`, `src/lib/ai-types.ts` | Core | `active` | Tầng AI Gateway 3 tầng (`Provider → Model → Key Vault / User Quota`) hỗ trợ đa giao thức (`openai-images-edit`, `openai-images-gen`, `openai-chat`, `gemini-native`). |
 | **Core Shell & Theme** | `src/components/shell/` | Core | `active` | Các thành phần nền tảng dùng chung: Logo (`BrandLogo`), biểu tượng ứng dụng (`AppIcon`), chuyển đổi Light/Dark monochrome (`ThemeToggle`). |
 | **App Registry & Guard** | `src/config/apps.ts`, `src/lib/app-guard.ts` | Core | `active` | Đọc danh sách mini-apps trực tiếp từ Supabase (`public.mini_apps`), kiểm tra ẩn/hiện (`404`) và kiểm tra `access_mode === 'auth_required'` qua `requireAppEnabled()`. |
 | **Landing Page** | `src/app/page.tsx` | `modern.io.vn/` | `active` | Trang giới thiệu thuần túy cho domain chính, dẫn sang App Portal (`app.modern.io.vn`) và trang Quản trị (`/admin`). |
@@ -39,6 +42,13 @@
 ---
 
 ## 3. Nhật ký Thay đổi (Changelog)
+
+### 2026-12-12 — Đợt 12: Kiến trúc AI Gateway 3 tầng, Tách Kho API Keys & Cấp Quyền/API theo User
+- Áp dụng migration `ai_gateway_providers_models_key_vault_and_user_access` trên Supabase (tự động di chuyển toàn bộ key Woku Shop & CKEY.VN cũ sang Kho Key mà không mất dữ liệu):
+  - Tạo 4 bảng mới có RLS chặt chẽ cho Admin: `public.ai_providers`, `public.ai_models`, `public.ai_keys` (Kho API Keys độc lập), `public.user_provider_keys` (gán key riêng theo `user × provider`).
+  - Loại bỏ hoàn toàn cột lưu raw key trên `public.profiles` (ngăn user đọc trộm key), thay bằng `ai_enabled`, `ai_quota_limit`, `ai_quota_used`.
+  - Chuyển `public.mini_apps` sang liên kết `ai_model_id` và nâng cấp `private.resolve_user_app_execution(p_app_slug, p_consume)` tự động khớp đúng Key theo Nhà cung cấp (ưu tiên Key gán riêng → fallback sang Key Mặc định trong Kho) và chỉ trừ lượt khi `p_consume = true`.
+- Thiết kế lại Admin Console với 4 phân khu tách biệt trên Sidebar: `Cài đặt Mini-Apps`, `Nhà cung cấp & Models` (`ProvidersModelsPanel.tsx`), `Kho API Keys` (`KeyVaultPanel.tsx` có nút **Test** kết nối trực tiếp), và `Tài khoản & Cấp API` (`UsersPanel.tsx`).
 
 ### 2026-12-12 — Đợt 11: Thêm Endpoint CKEY.VN & Xây dựng Mini-App Tạo Hình Ảnh (`image-gen`)
 - Thêm endpoint `CKEY.VN — GPT Image 2.5 Flare` (`https://api.xah.io/v1/images/generations`, `openai-images-gen`, model `daongocson12022004/gpt-image-2.5-flare`) vào `public.api_endpoints`.

@@ -28,7 +28,7 @@ export default async function ImageGenPage() {
   const proto =
     headerList.get("x-forwarded-proto") ??
     (host.includes("localhost") ? "http" : "https");
-  const adminUsersUrl = `${proto}://${stripAppSubdomainFromHost(host)}/admin?section=users`;
+  const adminUsersUrl = `${proto}://${stripAppSubdomainFromHost(host)}/admin?section=keys`;
 
   return (
     <ImageGenView

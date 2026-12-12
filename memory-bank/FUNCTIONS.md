@@ -34,12 +34,12 @@
 | :--- | :--- | :--- |
 | `createClient()` | Async Server helper | Tạo Supabase SSR client cho Server Components / Server Actions gắn với `cookies()` của Next.js. |
 
-### `src/lib/ai-provider.ts`
+### `src/lib/ai-provider.ts` & `src/lib/ai-types.ts`
 | Hàm | Loại | Chức năng |
 | :--- | :--- | :--- |
-| `resolveUserAppExecution(appSlug)` | Async Server helper | Gọi RPC `resolve_user_app_execution` để xác thực phiên đăng nhập, kiểm tra `access_mode` của mini-app và tự lấy `image_api_key` / `chat_api_key` của tài khoản (hoặc key dự phòng của endpoint). |
+| `resolveUserAppExecution(appSlug, consume?)` | Async Server helper | Gọi RPC `resolve_user_app_execution(p_app_slug, p_consume)` để kiểm tra quyền AI/hạn mức user, khớp đúng Model & Nhà cung cấp và tự lấy Key từ Kho API Keys (chỉ cộng lượt khi `consume = true`). |
 | `buildEndpointUrl(baseUrl, endpointPath, model)` | Pure helper | Ghép `baseUrl` và `endpointPath` an toàn, thay thế `{model}` nếu có. |
-| `formatEndpointDisplayUrl(ep)` | Pure helper | Định dạng chuỗi URL đầy đủ (`baseUrl + endpointPath`) để hiển thị rõ trong trang Admin. |
+| `formatEndpointDisplayUrl(ep)` | Pure helper | Định dạng chuỗi URL đầy đủ (`baseUrl + endpointPath`) hiển thị trong trang Admin. |
 | `executeImageGeneration(exec, params)` | Async Server helper | Gọi nhà cung cấp AI theo 1 trong 4 giao thức (`openai-images-edit`, `openai-images-gen`, `openai-chat`, `gemini-native`), hỗ trợ `background: "transparent"` & `outputFormat` và trích xuất ảnh kết quả. |
 
 ### `src/lib/subdomain.ts`
@@ -91,22 +91,24 @@
 | :--- | :--- | :--- |
 | `assertAdmin()` | Private async guard | Xác thực lại session hiện tại có quyền `admin` trước khi thực thi bất kỳ thao tác ghi nào. |
 | `parseTags(raw)` | Private helper | Tách chuỗi tags phân cách bằng dấu phẩy thành mảng `string[]`. |
-| `createMiniAppAction(_prev, formData)` | Server Action | Tạo mới 1 mini-app trong `public.mini_apps` (bao gồm `access_mode`, `endpoint_id`, `model_override`). |
+| `createMiniAppAction(_prev, formData)` | Server Action | Tạo mới 1 mini-app trong `public.mini_apps` (bao gồm `access_mode`, `ai_model_id`, `model_override`). |
 | `toggleMiniAppAction(id, nextEnabled)` | Server Action | Bật/ẩn tức thì 1 mini-app (`enabled` & `status: 'active' | 'hidden'`). |
-| `updateMiniAppAction(_prev, formData)` | Server Action | Cập nhật thông tin mini-app (bao gồm `access_mode`, `endpoint_id`, `model_override`). |
+| `updateMiniAppAction(_prev, formData)` | Server Action | Cập nhật thông tin mini-app (bao gồm `access_mode`, `ai_model_id`, `model_override`). |
 | `deleteMiniAppAction(id)` | Server Action | Xóa 1 mini-app khỏi `public.mini_apps`. |
-| `createEndpointAction(_prev, formData)` | Server Action | Tạo mới 1 API Endpoint (`endpoint_type: 'image' | 'chat'`) trong `public.api_endpoints`. |
-| `updateEndpointAction(_prev, formData)` | Server Action | Cập nhật cấu hình Endpoint (Loại, Base URL, Path, Protocol, Model, Auth header/prefix, Key dự phòng). |
-| `toggleEndpointAction(id, nextActive)` | Server Action | Bật/tắt 1 API Endpoint. |
-| `deleteEndpointAction(id)` | Server Action | Xóa 1 API Endpoint khỏi `public.api_endpoints`. |
-| `updateUserAccountAction(_prev, formData)` | Server Action | Cập nhật vai trò (`admin` | `member`) và cấp API Key Tạo ảnh (`image_api_key`) + API Key Chat (`chat_api_key`) cho từng tài khoản trong `public.profiles`. |
+| `createProviderAction` / `updateProviderAction` / `toggleProviderAction` / `deleteProviderAction` | Server Actions | CRUD Nhà cung cấp AI (`public.ai_providers`: `slug`, `name`, `base_url`, `auth_header`, `auth_prefix`). |
+| `createAiModelAction` / `updateAiModelAction` / `toggleAiModelAction` / `deleteAiModelAction` | Server Actions | CRUD Model AI (`public.ai_models`: `provider_id`, `capability`, `protocol`, `endpoint_path`, `model_id`). |
+| `createVaultKeyAction` / `setVaultKeyDefaultAction` / `toggleVaultKeyAction` / `deleteVaultKeyAction` | Server Actions | Quản lý **Kho API Keys** độc lập (`public.ai_keys`): thêm key, đặt Key Mặc định cho Provider, khóa/mở và xóa key. |
+| `testVaultKeyAction(keyId)` | Server Action | Kiểm tra trực tiếp kết nối của 1 API Key trong Kho tới endpoint `/models` của Nhà cung cấp. |
+| `updateUserAccessAction(_prev, formData)` | Server Action | Cập nhật vai trò, bật/tắt quyền dùng AI (`ai_enabled`), hạn mức (`ai_quota_limit`) và gán Key riêng theo từng Nhà cung cấp (`public.user_provider_keys`). |
+| `resetUserQuotaAction(profileId)` | Server Action | Đặt lại bộ đếm `ai_quota_used = 0` cho tài khoản người dùng. |
 
 ### `src/modules/admin/` (UI Components)
 | Hàm | File | Chức năng |
 | :--- | :--- | :--- |
-| `AdminView(props)` | `src/modules/admin/AdminView.tsx` | Giao diện Admin có Sidebar riêng chuyển đổi giữa Cài đặt Mini-Apps, API Endpoints và Tài khoản & API Key. |
-| `EndpointsPanel({ endpoints, onFeedback })` | `src/modules/admin/EndpointsPanel.tsx` | Giao diện CRUD API Endpoints phân loại Tạo ảnh / Chat kèm preset Woku Shop. |
-| `UsersPanel({ profiles, currentUserId, onFeedback })` | `src/modules/admin/UsersPanel.tsx` | Giao diện quản lý tài khoản, phân quyền và cấp 1–2 API Key (Tạo ảnh / Chat) cho từng tài khoản. |
+| `AdminView(props)` | `src/modules/admin/AdminView.tsx` | Giao diện Admin Sidebar 4 mục tách biệt: Mini-Apps, Nhà cung cấp & Models, Kho API Keys, Tài khoản & Cấp API. |
+| `ProvidersModelsPanel(props)` | `src/modules/admin/ProvidersModelsPanel.tsx` | Giao diện quản lý Nhà cung cấp (kèm preset Woku, CKEY, OpenRouter, Gemini) và danh sách Models lồng bên trong. |
+| `KeyVaultPanel(props)` | `src/modules/admin/KeyVaultPanel.tsx` | Kho Lưu trữ API Keys tách biệt: lọc theo nhà cung cấp, ẩn/hiện/sao chép key, đặt Mặc định, đếm lượt gọi và nút Test kết nối. |
+| `UsersPanel(props)` | `src/modules/admin/UsersPanel.tsx` | Giao diện cấp quyền AI, giới hạn lượt dùng, reset lượt và chọn gán Key riêng từ Kho Key theo từng Nhà cung cấp cho từng user. |
 
 ---
 
@@ -172,5 +174,5 @@
 | `private.set_updated_at()` | `private` | Trigger function tự động cập nhật cột `updated_at = now()` trước khi update trên `public.profiles` và `public.mini_apps`. |
 | `private.is_admin()` | `private` | Hàm `SECURITY DEFINER` kiểm tra `auth.uid()` có `role = 'admin'` trong `public.profiles` (dùng trong RLS để tránh đệ quy). |
 | `private.handle_new_user()` | `private` | Trigger chạy sau khi insert vào `auth.users`: tự tạo bản ghi `public.profiles`, gán `role = 'admin'` cho người dùng đầu tiên và `'member'` cho các tài khoản tiếp theo. |
-| `private.resolve_user_app_execution(p_app_slug)` | `private` | Hàm `SECURITY DEFINER` kiểm tra trạng thái mini-app, `access_mode`, phiên `auth.uid()`, tự lấy `image_api_key` hoặc `chat_api_key` của tài khoản khớp theo `endpoint_type` (fallback sang `provider_api_key` của endpoint) và trả cấu hình gọi API. |
-| `public.resolve_user_app_execution(p_app_slug)` | `public` | Wrapper RPC gọi `private.resolve_user_app_execution(...)` cho Server Components & Route Handlers. |
+| `private.resolve_user_app_execution(p_app_slug, p_consume)` | `private` | Hàm `SECURITY DEFINER` phân giải AI Gateway 3 tầng (`mini_apps → ai_models → ai_providers`), kiểm tra quyền & hạn mức user, tự chọn Key gán riêng (`user_provider_keys`) hoặc Key Mặc định của Provider trong `ai_keys`, và cộng bộ đếm lượt khi `p_consume = true`. |
+| `public.resolve_user_app_execution(p_app_slug, p_consume)` | `public` | Wrapper RPC gọi `private.resolve_user_app_execution(...)` cho Server Components & Route Handlers. |

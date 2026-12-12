@@ -1,22 +1,19 @@
 import { createClient } from "@/lib/supabase/server";
-import type {
-  ApiEndpointConfig,
-  ApiEndpointProtocol,
-  ApiEndpointType,
-} from "@/lib/ai-types";
+import type { AiCapability, ApiEndpointProtocol } from "@/lib/ai-types";
 
-export type { ApiEndpointConfig, ApiEndpointProtocol, ApiEndpointType };
 export { formatEndpointDisplayUrl } from "@/lib/ai-types";
+export type { AiCapability, ApiEndpointProtocol };
 
 export interface ResolvedAppExecution {
   allowed: boolean;
   errorCode: string | null;
   errorMessage: string | null;
   accessMode: "free" | "auth_required" | null;
-  endpointId: string | null;
-  endpointName: string | null;
-  endpointType: ApiEndpointType | null;
-  provider: string | null;
+  providerId: string | null;
+  providerName: string | null;
+  modelRecordId: string | null;
+  modelDisplayName: string | null;
+  capability: AiCapability | null;
   baseUrl: string | null;
   endpointPath: string | null;
   protocol: ApiEndpointProtocol | null;
@@ -24,6 +21,7 @@ export interface ResolvedAppExecution {
   authHeader: string | null;
   authPrefix: string | null;
   resolvedProviderKey: string | null;
+  keySource: "assigned" | "default" | null;
 }
 
 interface ResolveRpcRow {
@@ -31,10 +29,11 @@ interface ResolveRpcRow {
   error_code: string | null;
   error_message: string | null;
   access_mode: "free" | "auth_required" | null;
-  endpoint_id: string | null;
-  endpoint_name: string | null;
-  endpoint_type: ApiEndpointType | null;
-  provider: string | null;
+  provider_id: string | null;
+  provider_name: string | null;
+  model_record_id: string | null;
+  model_display_name: string | null;
+  capability: AiCapability | null;
   base_url: string | null;
   endpoint_path: string | null;
   protocol: ApiEndpointProtocol | null;
@@ -42,14 +41,17 @@ interface ResolveRpcRow {
   auth_header: string | null;
   auth_prefix: string | null;
   resolved_provider_key: string | null;
+  key_source: "assigned" | "default" | null;
 }
 
 export async function resolveUserAppExecution(
-  appSlug: string
+  appSlug: string,
+  consume = false
 ): Promise<ResolvedAppExecution> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("resolve_user_app_execution", {
     p_app_slug: appSlug,
+    p_consume: consume,
   });
 
   if (error || !Array.isArray(data) || data.length === 0) {
@@ -57,12 +59,13 @@ export async function resolveUserAppExecution(
       allowed: false,
       errorCode: "RPC_ERROR",
       errorMessage:
-        error?.message || "Không thể kiểm tra cấu hình ứng dụng từ hệ thống.",
+        error?.message || "Không thể kiểm tra cấu hình AI từ hệ thống.",
       accessMode: null,
-      endpointId: null,
-      endpointName: null,
-      endpointType: null,
-      provider: null,
+      providerId: null,
+      providerName: null,
+      modelRecordId: null,
+      modelDisplayName: null,
+      capability: null,
       baseUrl: null,
       endpointPath: null,
       protocol: null,
@@ -70,6 +73,7 @@ export async function resolveUserAppExecution(
       authHeader: null,
       authPrefix: null,
       resolvedProviderKey: null,
+      keySource: null,
     };
   }
 
@@ -79,10 +83,11 @@ export async function resolveUserAppExecution(
     errorCode: row.error_code,
     errorMessage: row.error_message,
     accessMode: row.access_mode,
-    endpointId: row.endpoint_id,
-    endpointName: row.endpoint_name,
-    endpointType: row.endpoint_type,
-    provider: row.provider,
+    providerId: row.provider_id,
+    providerName: row.provider_name,
+    modelRecordId: row.model_record_id,
+    modelDisplayName: row.model_display_name,
+    capability: row.capability,
     baseUrl: row.base_url,
     endpointPath: row.endpoint_path,
     protocol: row.protocol,
@@ -90,6 +95,7 @@ export async function resolveUserAppExecution(
     authHeader: row.auth_header,
     authPrefix: row.auth_prefix,
     resolvedProviderKey: row.resolved_provider_key,
+    keySource: row.key_source,
   };
 }
 
@@ -166,13 +172,15 @@ export async function executeImageGeneration(
 
   if (!baseUrl || !apiKey) {
     throw new Error(
-      "Thiếu cấu hình Endpoint URL hoặc API Key cho tài khoản."
+      "Thiếu cấu hình Nhà cung cấp hoặc API Key trong Kho API Keys."
     );
   }
 
   const targetUrl = buildEndpointUrl(baseUrl, endpointPath, model);
   const cleanPrefix = authPrefix.trim();
-  const authValue = cleanPrefix ? `${cleanPrefix} ${apiKey.trim()}` : apiKey.trim();
+  const authValue = cleanPrefix
+    ? `${cleanPrefix} ${apiKey.trim()}`
+    : apiKey.trim();
 
   if (protocol === "openai-images-edit") {
     const form = new FormData();

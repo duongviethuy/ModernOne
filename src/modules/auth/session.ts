@@ -7,8 +7,9 @@ export interface UserProfile {
   email: string;
   full_name: string | null;
   role: UserRole;
-  image_api_key: string;
-  chat_api_key: string;
+  ai_enabled: boolean;
+  ai_quota_limit: number | null;
+  ai_quota_used: number;
   created_at: string;
   updated_at: string;
 }
@@ -35,7 +36,7 @@ export async function getSessionContext(): Promise<SessionContext | null> {
     const { data: profile } = await supabase
       .from("profiles")
       .select(
-        "id, email, full_name, role, image_api_key, chat_api_key, created_at, updated_at"
+        "id, email, full_name, role, ai_enabled, ai_quota_limit, ai_quota_used, created_at, updated_at"
       )
       .eq("id", user.id)
       .maybeSingle<UserProfile>();

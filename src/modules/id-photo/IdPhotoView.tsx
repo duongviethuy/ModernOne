@@ -26,7 +26,6 @@ const TIMEOUT_MS = 300_000;
 interface IdPhotoViewProps {
   isReady: boolean;
   setupError: string | null;
-  endpointLabel: string | null;
   isAdmin: boolean;
   adminUsersUrl: string;
 }
