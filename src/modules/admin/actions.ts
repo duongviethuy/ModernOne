@@ -39,6 +39,7 @@ const VALID_ICONS = new Set<MiniAppIconName>([
   "camera",
   "sparkles",
   "image",
+  "scissors",
 ]);
 const VALID_STATUSES = new Set<MiniAppStatus>([
   "active",

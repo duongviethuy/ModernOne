@@ -151,6 +151,8 @@ export async function executeImageGeneration(
     prompt: string;
     imageFile?: File | null;
     size?: string;
+    background?: "transparent" | "opaque" | "auto";
+    outputFormat?: "png" | "jpeg" | "webp";
     signal?: AbortSignal;
   }
 ): Promise<{ image: string; rawText?: string }> {
@@ -178,6 +180,8 @@ export async function executeImageGeneration(
     form.append("prompt", params.prompt);
     form.append("n", "1");
     if (params.size) form.append("size", params.size);
+    if (params.background) form.append("background", params.background);
+    if (params.outputFormat) form.append("output_format", params.outputFormat);
     if (params.imageFile) {
       form.append(
         "image",
@@ -220,6 +224,8 @@ export async function executeImageGeneration(
         prompt: params.prompt,
         n: 1,
         ...(params.size ? { size: params.size } : {}),
+        ...(params.background ? { background: params.background } : {}),
+        ...(params.outputFormat ? { output_format: params.outputFormat } : {}),
       }),
       signal: params.signal,
     });

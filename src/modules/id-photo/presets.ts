@@ -76,7 +76,7 @@ export const ID_BACKGROUNDS: IdBackgroundPreset[] = [
     id: "studio-blue-grad",
     name: "Gradient",
     full: "Xanh gradient studio chuyên nghiệp",
-    css: "radial-gradient(circle at 50% 42%, #60A5FA 0%, #2563EB 65%, #1E40AF 100%)",
+    css: "radial-gradient(circle at 50% 35%, #93C5FD 0%, #2563EB 70%, #1E3A8A 100%)",
     hex: "#2563EB",
     prompt:
       "Professional studio blue backdrop with a very subtle, smooth radial brightening behind the head (#60A5FA center softly blending to #1E40AF edges), creating depth while staying formal.",
@@ -94,7 +94,7 @@ export const ID_BACKGROUNDS: IdBackgroundPreset[] = [
     id: "dark-gray",
     name: "Xám đậm",
     full: "Xám studio đậm (Profile, Doanh nhân)",
-    css: "radial-gradient(circle at 50% 40%, #64748B 0%, #334155 100%)",
+    css: "radial-gradient(circle at 50% 35%, #94A3B8 0%, #475569 70%, #334155 100%)",
     hex: "#475569",
     prompt:
       "Refined medium-dark neutral studio gray backdrop (#475569 with subtle soft center glow), ideal for executive profiles, LinkedIn avatars, and formal business portraits.",
@@ -112,7 +112,7 @@ export const ID_BACKGROUNDS: IdBackgroundPreset[] = [
     id: "keep",
     name: "Nền gốc",
     full: "Giữ nguyên nền gốc (chỉ làm sạch nhẹ)",
-    css: "repeating-conic-gradient(#d4d4d8 0% 25%, #f4f4f5 0% 50%) 50% / 10px 10px",
+    css: "conic-gradient(#e4e4e7 0 25%, #fafafa 0 50%, #e4e4e7 0 75%, #fafafa 0) 50% / 8px 8px",
     hex: "original",
     prompt:
       "Keep the original background from the uploaded photo, only gently cleaning up distractions and balancing lighting.",

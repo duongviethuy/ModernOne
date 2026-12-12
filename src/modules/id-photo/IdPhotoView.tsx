@@ -5,7 +5,6 @@ import {
   AlertCircle,
   ArrowLeftRight,
   Check,
-  CheckCircle2,
   Download,
   Loader2,
   Shirt,
@@ -83,7 +82,6 @@ async function optimizeImage(file: File): Promise<File> {
 export function IdPhotoView({
   isReady,
   setupError,
-  endpointLabel,
   isAdmin,
   adminUsersUrl,
 }: IdPhotoViewProps) {
@@ -261,11 +259,7 @@ export function IdPhotoView({
       {/* Studio Header */}
       <div className="flex flex-col justify-between gap-4 border-b border-border pb-6 sm:flex-row sm:items-end">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
-            <Sparkles className="h-3 w-3 text-foreground" />
-            Portrait Studio · AI ID Photo
-          </div>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             Tạo ảnh thẻ đẹp tự nhiên chuẩn studio
           </h1>
           <p className="mt-1 text-sm text-muted">
@@ -273,12 +267,7 @@ export function IdPhotoView({
           </p>
         </div>
 
-        {isReady ? (
-          <div className="inline-flex w-fit items-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2 font-mono text-[11px] text-foreground">
-            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-            <span>{endpointLabel || "API sẵn sàng"}</span>
-          </div>
-        ) : (
+        {isReady ? null : (
           <div className="inline-flex w-fit items-center gap-2 rounded-xl border border-foreground/40 bg-surface px-3.5 py-2 text-xs text-foreground">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>Chưa cấu hình API Key</span>
@@ -418,7 +407,7 @@ export function IdPhotoView({
               <span className="truncate text-muted">{activeBg.full}</span>
             </div>
 
-            <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+            <div className="flex flex-wrap gap-x-4 gap-y-3">
               {ID_BACKGROUNDS.map((bg) => {
                 const active = bg.id === selectedBgId;
                 return (
@@ -426,24 +415,32 @@ export function IdPhotoView({
                     key={bg.id}
                     type="button"
                     title={bg.full}
+                    aria-label={bg.full}
+                    aria-pressed={active}
                     onClick={() => setSelectedBgId(bg.id)}
-                    className={`flex flex-col items-center rounded-xl border p-1.5 text-center transition-all cursor-pointer ${
-                      active
-                        ? "border-foreground bg-surface ring-1 ring-foreground"
-                        : "border-border bg-background hover:border-border-strong"
-                    }`}
+                    className="group flex w-12 flex-col items-center gap-1.5 cursor-pointer"
                   >
-                    <div
-                      className="mb-1.5 flex h-8 w-full items-center justify-center rounded-lg border border-black/10"
-                      style={{ background: bg.css }}
+                    <span
+                      className={`flex h-9 w-9 items-center justify-center rounded-full ring-offset-2 ring-offset-surface-elevated transition-all ${
+                        active
+                          ? "ring-2 ring-foreground"
+                          : "ring-1 ring-border group-hover:ring-border-strong"
+                      }`}
                     >
-                      {active && (
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/80 text-white">
-                          <Check className="h-2.5 w-2.5" />
-                        </span>
-                      )}
-                    </div>
-                    <span className="w-full truncate text-[10px] font-medium text-foreground">
+                      <span
+                        className="flex h-full w-full items-center justify-center rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)]"
+                        style={{ background: bg.css }}
+                      >
+                        {active && (
+                          <Check className="h-3.5 w-3.5 text-white mix-blend-difference" />
+                        )}
+                      </span>
+                    </span>
+                    <span
+                      className={`w-full truncate text-center text-[10px] transition-colors ${
+                        active ? "font-medium text-foreground" : "text-muted"
+                      }`}
+                    >
                       {bg.name}
                     </span>
                   </button>

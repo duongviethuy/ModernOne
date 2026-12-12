@@ -5,6 +5,7 @@ import {
   FileText,
   Image as ImageIcon,
   Layers,
+  Scissors,
   Sparkles,
   Terminal,
   type LucideProps,
@@ -31,6 +32,8 @@ export function AppIcon({ name, ...props }: AppIconProps) {
       return <Sparkles {...props} />;
     case "image":
       return <ImageIcon {...props} />;
+    case "scissors":
+      return <Scissors {...props} />;
     case "box":
     default:
       return <Box {...props} />;

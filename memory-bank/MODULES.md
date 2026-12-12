@@ -30,6 +30,8 @@
 | **App Registry & Guard** | `src/config/apps.ts`, `src/lib/app-guard.ts` | Core | `active` | Đọc danh sách mini-apps trực tiếp từ Supabase (`public.mini_apps`), kiểm tra ẩn/hiện (`404`) và kiểm tra `access_mode === 'auth_required'` qua `requireAppEnabled()`. |
 | **Landing Page** | `src/app/page.tsx` | `modern.io.vn/` | `active` | Trang giới thiệu thuần túy cho domain chính, dẫn sang App Portal (`app.modern.io.vn`) và trang Quản trị (`/admin`). |
 | **Ảnh Thẻ AI** | `src/modules/id-photo/`, `src/app/(shell)/apps/id-photo/`, `src/app/api/apps/id-photo/generate/` | `app.modern.io.vn/id-photo` | `active` | Mini-app tạo ảnh thẻ AI chuẩn studio (`auth_required`), tự dùng `image_api_key` của tài khoản đã đăng nhập qua Endpoint gắn trong Admin. |
+| **Xóa Nền AI** | `src/modules/bg-remover/`, `src/app/(shell)/apps/bg-remover/` | `app.modern.io.vn/bg-remover` | `active` | Mini-app tách nền khớp từng pixel (`free` — miễn phí hoàn toàn) chạy model segmentation `@imgly/background-removal` trực tiếp trên trình duyệt (ISNet `Nhanh` / `Sắc nét`), giữ 100% ảnh gốc, thanh kéo Trước/Sau 0px lệch, đổi nền, cắt gọn, đổ bóng và xuất PNG/WEBP/JPG hoặc Copy Clipboard. |
+| **Tạo Hình Ảnh** | `src/modules/image-gen/`, `src/app/(shell)/apps/image-gen/`, `src/app/api/apps/image-gen/generate/` | `app.modern.io.vn/image-gen` | `active` | Mini-app tạo hình ảnh từ văn bản bằng AI (`auth_required`), gắn mặc định endpoint `CKEY.VN — GPT Image 2.5 Flare`, hỗ trợ 3 tỷ lệ (`1:1`, `2:3`, `3:2`), 6 phong cách, XML prompt, lịch sử phiên và tải/Copy ảnh. |
 | **Quick Notes** | `src/modules/notes/` | `/apps/notes` | `active` | Mini-app ghi chú nhanh tối giản (tạo, sửa, tìm kiếm, xóa), lưu cục bộ bằng `localStorage`. |
 | **Module Registry** | `src/modules/registry/` | `/apps/registry` | `active` | Giao diện tra cứu danh sách mini-apps đồng bộ từ Supabase. |
 | **Analytics** *(mẫu ẩn)* | `src/app/(shell)/apps/analytics/` | `/apps/analytics` | `hidden` | Module mẫu mặc định đang ẩn trong Supabase; khi bật ở `/admin` sẽ truy cập được ngay mà không cần deploy lại. |
@@ -37,6 +39,21 @@
 ---
 
 ## 3. Nhật ký Thay đổi (Changelog)
+
+### 2026-12-12 — Đợt 11: Thêm Endpoint CKEY.VN & Xây dựng Mini-App Tạo Hình Ảnh (`image-gen`)
+- Thêm endpoint `CKEY.VN — GPT Image 2.5 Flare` (`https://api.xah.io/v1/images/generations`, `openai-images-gen`, model `daongocson12022004/gpt-image-2.5-flare`) vào `public.api_endpoints`.
+- Áp dụng migration `add_image_gen_mini_app`: seed mini-app **Tạo Hình Ảnh** (`image-gen`, `auth_required`) tự động gắn với endpoint CKEY.VN.
+- Xây dựng module độc lập `src/modules/image-gen/` (`presets.ts`, `ImageGenView.tsx`), trang `src/app/(shell)/apps/image-gen/page.tsx` và Route Handler `src/app/api/apps/image-gen/generate/route.ts`.
+
+### 2026-12-12 — Đợt 10: Chuyển Xóa Nền AI sang Segmentation Chuẩn Từng Pixel (Miễn phí)
+- Cài đặt `@imgly/background-removal` (ONNX ISNet chạy trực tiếp trên trình duyệt — giữ nguyên 100% pixel ảnh gốc, 0px lệch trên thanh kéo Trước/Sau, không vẽ lại mặt/tranh).
+- Chuyển `bg-remover` sang chế độ `free` (Miễn phí hoàn toàn, không tốn API) trong Supabase `public.mini_apps` và gỡ route API thừa `src/app/api/apps/bg-remover/`.
+- Cập nhật `BgRemoverView.tsx` với 2 chế độ chất lượng (`Nhanh` / `Sắc nét`), thanh tiến trình tải model & tách nền trực tiếp.
+
+### 2026-12-12 — Đợt 9: Xây dựng Mini-App Xóa Nền AI (`bg-remover`)
+- Áp dụng migration `add_bg_remover_mini_app` trên Supabase: bổ sung icon `scissors` và seed sẵn mini-app **Xóa Nền AI** (`bg-remover`, `auth_required`) gắn tự động vào endpoint tạo ảnh đang bật.
+- Mở rộng `executeImageGeneration()` trong `src/lib/ai-provider.ts` hỗ trợ tham số `background: "transparent"` và `outputFormat: "png"`.
+- Xây dựng module độc lập `src/modules/bg-remover/` (`presets.ts`, `canvas-utils.ts`, `BgRemoverView.tsx`) cùng entrypoint `src/app/(shell)/apps/bg-remover/page.tsx` và Route Handler `src/app/api/apps/bg-remover/remove/route.ts`.
 
 ### 2026-12-11 — Đợt 8: Tạm gỡ bỏ `apps/pptmass/`
 - Gỡ bỏ hoàn toàn thư mục `apps/pptmass/`, xóa script `dev:pptmass` / `build:pptmass`, xóa bản ghi `pptmass` trong `public.mini_apps` và dọn sạch cấu hình `tsconfig.json`, `eslint.config.mjs`, `src/proxy.ts`.

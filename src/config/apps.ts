@@ -12,7 +12,8 @@ export type MiniAppIconName =
   | "box"
   | "camera"
   | "sparkles"
-  | "image";
+  | "image"
+  | "scissors";
 
 export interface MiniAppConfig {
   id: string;
@@ -65,6 +66,42 @@ export const FALLBACK_MINI_APPS: MiniAppConfig[] = [
     version: "1.0.0",
     tags: ["AI", "Studio", "Image"],
     sortOrder: 0,
+    endpointId: null,
+    modelOverride: null,
+    accessMode: "auth_required",
+  },
+  {
+    id: "bg-remover",
+    slug: "bg-remover",
+    name: "Xóa Nền AI",
+    shortDescription:
+      "Tách nền ảnh khớp từng pixel ngay trên trình duyệt, không biến dạng ảnh gốc, đổi màu nền và xuất PNG trong suốt.",
+    category: "Tools",
+    icon: "scissors",
+    href: "/apps/bg-remover",
+    status: "active",
+    enabled: true,
+    version: "1.0.0",
+    tags: ["AI", "Image", "PNG"],
+    sortOrder: 1,
+    endpointId: null,
+    modelOverride: null,
+    accessMode: "free",
+  },
+  {
+    id: "image-gen",
+    slug: "image-gen",
+    name: "Tạo Hình Ảnh",
+    shortDescription:
+      "Tạo hình ảnh từ mô tả văn bản bằng AI — chọn tỷ lệ khung hình, phong cách và tải về sắc nét.",
+    category: "Tools",
+    icon: "sparkles",
+    href: "/apps/image-gen",
+    status: "active",
+    enabled: true,
+    version: "1.0.0",
+    tags: ["AI", "Image", "Generate"],
+    sortOrder: 2,
     endpointId: null,
     modelOverride: null,
     accessMode: "auth_required",

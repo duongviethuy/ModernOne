@@ -536,6 +536,7 @@ export function AdminView({
                       >
                         <option value="box">Box</option>
                         <option value="camera">Camera (Ảnh thẻ)</option>
+                        <option value="scissors">Scissors (Xóa nền)</option>
                         <option value="image">Image</option>
                         <option value="sparkles">Sparkles (AI)</option>
                         <option value="file-text">File Text</option>
@@ -742,6 +743,7 @@ export function AdminView({
                       >
                         <option value="box">Box</option>
                         <option value="camera">Camera (Ảnh thẻ)</option>
+                        <option value="scissors">Scissors (Xóa nền)</option>
                         <option value="image">Image</option>
                         <option value="sparkles">Sparkles (AI)</option>
                         <option value="file-text">File Text</option>

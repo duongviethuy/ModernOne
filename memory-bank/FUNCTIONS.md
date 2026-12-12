@@ -40,7 +40,7 @@
 | `resolveUserAppExecution(appSlug)` | Async Server helper | Gọi RPC `resolve_user_app_execution` để xác thực phiên đăng nhập, kiểm tra `access_mode` của mini-app và tự lấy `image_api_key` / `chat_api_key` của tài khoản (hoặc key dự phòng của endpoint). |
 | `buildEndpointUrl(baseUrl, endpointPath, model)` | Pure helper | Ghép `baseUrl` và `endpointPath` an toàn, thay thế `{model}` nếu có. |
 | `formatEndpointDisplayUrl(ep)` | Pure helper | Định dạng chuỗi URL đầy đủ (`baseUrl + endpointPath`) để hiển thị rõ trong trang Admin. |
-| `executeImageGeneration(exec, params)` | Async Server helper | Gọi nhà cung cấp AI theo 1 trong 4 giao thức (`openai-images-edit`, `openai-images-gen`, `openai-chat`, `gemini-native`) và trích xuất ảnh kết quả. |
+| `executeImageGeneration(exec, params)` | Async Server helper | Gọi nhà cung cấp AI theo 1 trong 4 giao thức (`openai-images-edit`, `openai-images-gen`, `openai-chat`, `gemini-native`), hỗ trợ `background: "transparent"` & `outputFormat` và trích xuất ảnh kết quả. |
 
 ### `src/lib/subdomain.ts`
 | Hàm | Loại | Chức năng |
@@ -125,6 +125,22 @@
 | `optimizeImage(file)` | `src/modules/id-photo/IdPhotoView.tsx` | Nén và thu nhỏ ảnh chân dung phía trình duyệt (tối đa 1536px) trước khi gửi lên server. |
 | `IdPhotoView()` | `src/modules/id-photo/IdPhotoView.tsx` | Giao diện mini-app Ảnh Thẻ AI 2 cột (4 bước cấu hình + cột kết quả sticky, so sánh ảnh gốc, tải ảnh, modal nhập API key). |
 | `POST(request)` | `src/app/api/apps/id-photo/generate/route.ts` | Route Handler nhận ảnh + prompt + `X-Modern-Api-Key`, xác thực qua `resolveAppExecution("id-photo", ...)` và gọi `executeImageGeneration(...)`. |
+
+### `src/modules/bg-remover/`
+| Hàm | File | Chức năng |
+| :--- | :--- | :--- |
+| `optimizeUploadImage(file)` | `src/modules/bg-remover/canvas-utils.ts` | Thu nhỏ ảnh đầu vào tối đa 2048px phía trình duyệt nếu quá lớn. |
+| `loadImageElement(src)` | `src/modules/bg-remover/canvas-utils.ts` | Tải ảnh từ URL / ObjectURL thành `HTMLImageElement` an toàn để hậu kỳ trên Canvas. |
+| `renderCompositeCanvas(img, options)` | `src/modules/bg-remover/canvas-utils.ts` | Xử lý hậu kỳ tức thì trên Canvas: đổi màu nền (trong suốt / màu đặc), tự động cắt gọn viền theo alpha bounding box, khoảng đệm, tỷ lệ khung hình và đổ bóng nhẹ. |
+| `exportCompositeBlob(img, options, format)` | `src/modules/bg-remover/canvas-utils.ts` | Xuất ảnh hậu kỳ thành `Blob` theo định dạng `png`, `webp` hoặc `jpeg` để tải về hoặc Copy Clipboard. |
+| `BgRemoverView()` | `src/modules/bg-remover/BgRemoverView.tsx` | Giao diện mini-app Xóa Nền AI dùng `@imgly/background-removal` (khớp 100% pixel gốc, 0px lệch thanh kéo Trước/Sau), dán `Ctrl + V`, chọn chế độ Nhanh/Sắc nét, đổi nền, cắt gọn, đổ bóng và xuất ảnh. |
+
+### `src/modules/image-gen/` & `src/app/api/apps/image-gen/generate/route.ts`
+| Hàm | File | Chức năng |
+| :--- | :--- | :--- |
+| `buildImageGenXmlPrompt(options)` | `src/modules/image-gen/presets.ts` | Xây dựng XML prompt (`<image_generation_task>`) theo mô tả, tỷ lệ khung hình, phong cách và chi tiết cần tránh. |
+| `ImageGenView(props)` | `src/modules/image-gen/ImageGenView.tsx` | Giao diện mini-app Tạo Hình Ảnh 2 cột (nhập prompt + `Ctrl + Enter`, chọn tỷ lệ `1:1`/`2:3`/`3:2`, 6 phong cách, lịch sử phiên, tải về và Copy ảnh). |
+| `POST(request)` | `src/app/api/apps/image-gen/generate/route.ts` | Route Handler xác thực phiên qua `resolveUserAppExecution("image-gen")` và gọi `executeImageGeneration(exec, { prompt, size })`. |
 
 ### `src/modules/notes/NotesView.tsx`
 | Hàm | Loại | Chức năng |
